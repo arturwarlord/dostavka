@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sushitime.app.data.Food
 import com.sushitime.app.data.MenuRepository
+import com.sushitime.app.data.MenuSortOrder
 
 private val Background = Color(0xFF0D0D0F)
 private val SurfaceColor = Color(0xFF1B1B1F)
@@ -128,6 +129,7 @@ private fun SushiTimeApp() {
     var selectedTab by remember { mutableStateOf(AppTab.Home) }
     var selectedProduct by remember { mutableStateOf<Food?>(null) }
     var showCheckout by remember { mutableStateOf(false) }
+    var showFavorites by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Все") }
     val context = LocalContext.current
     val preferences = remember(context) {
@@ -184,7 +186,7 @@ private fun SushiTimeApp() {
             containerColor = Background,
             contentWindowInsets = WindowInsets(0.dp),
             bottomBar = {
-                if (selectedProduct == null && !showCheckout) {
+                if (selectedProduct == null && !showCheckout && !showFavorites) {
                     BottomNavigation(
                         selected = selectedTab,
                         cartCount = cartCount,
@@ -221,6 +223,22 @@ private fun SushiTimeApp() {
                             val count = cart[id] ?: 0
                             if (count <= 1) cart.remove(id) else cart[id] = count - 1
                         }
+                    )
+                    showFavorites -> FavoritesScreen(
+                        favorites = favorites,
+                        cart = cart,
+                        onBack = { showFavorites = false },
+                        onBrowseMenu = {
+                            showFavorites = false
+                            selectedTab = AppTab.Menu
+                            selectedCategory = "Все"
+                        },
+                        onProduct = { selectedProduct = it },
+                        onFavorite = { food ->
+                            if (favorites.contains(food.id)) favorites.remove(food.id)
+                            else favorites.add(food.id)
+                        },
+                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 }
                     )
                     showCheckout -> CheckoutScreen(
                         total = cartTotal,
@@ -267,7 +285,11 @@ private fun SushiTimeApp() {
                         onDelete = { food -> cart.remove(food.id) }
                     )
                     selectedTab == AppTab.Orders -> OrdersScreen()
-                    selectedTab == AppTab.Profile -> ProfileScreen()
+                    selectedTab == AppTab.Profile -> ProfileScreen(
+                        favoriteCount = favorites.size,
+                        onFavorites = { showFavorites = true },
+                        onOrders = { selectedTab = AppTab.Orders }
+                    )
                 }
             }
         }
@@ -596,7 +618,7 @@ private fun CompactProductCard(
     onAdd: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.width(176.dp),
+        modifier = Modifier.width(176.dp).clickable(onClick = onOpen),
         color = SurfaceColor,
         shape = RoundedCornerShape(17.dp)
     ) {
@@ -670,21 +692,30 @@ private fun MenuScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
-    val visibleProducts = MenuRepository.products.filter { food ->
+    var sortOrder by remember { mutableStateOf(MenuSortOrder.POPULAR) }
+    var showSortDialog by remember { mutableStateOf(false) }
+
+    val filteredProducts = MenuRepository.products.filter { food ->
         val matchesCategory = category == "Все" || food.category == category
         val matchesQuery = food.name.contains(query, ignoreCase = true) ||
             food.description.contains(query, ignoreCase = true)
         matchesCategory && matchesQuery
     }
+    val visibleProducts = MenuRepository.sortProducts(filteredProducts, sortOrder)
 
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Меню", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Column {
+                Text("Меню", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Выбери то, что хочется сегодня", color = TextMuted, fontSize = 11.sp)
+            }
             Spacer(Modifier.weight(1f))
-            Icon(Icons.Filled.Tune, contentDescription = "Фильтры", tint = TextSecondary)
+            IconButton(onClick = { showSortDialog = true }) {
+                Icon(Icons.Filled.Tune, contentDescription = "Сортировка", tint = Accent)
+            }
         }
         OutlinedTextField(
             value = query,
@@ -693,6 +724,13 @@ private fun MenuScreen(
             singleLine = true,
             placeholder = { Text("Поиск блюд", color = TextMuted, fontSize = 13.sp) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TextMuted) },
+            trailingIcon = {
+                if (query.isNotBlank()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Очистить поиск", tint = TextSecondary)
+                    }
+                }
+            },
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Accent,
@@ -721,9 +759,20 @@ private fun MenuScreen(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (category == "Все") "Все блюда" else category, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Column {
+                Text(if (category == "Все") "Все блюда" else category, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(visibleProducts.size.toString() + " позиций", color = TextMuted, fontSize = 11.sp)
+            }
             Spacer(Modifier.weight(1f))
-            Text(visibleProducts.size.toString() + " позиций", color = TextMuted, fontSize = 11.sp)
+            Text(
+                sortOrder.label + "  ↓",
+                color = Accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                    .clickable { showSortDialog = true }
+                    .padding(8.dp)
+            )
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -744,7 +793,112 @@ private fun MenuScreen(
                 item {
                     EmptyState(
                         title = "Ничего не найдено",
-                        subtitle = "Попробуйте изменить запрос или выбрать другую категорию."
+                        subtitle = "Попробуйте изменить запрос или выбрать другую категорию.",
+                        icon = Icons.Filled.Search
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSortDialog) {
+        AlertDialog(
+            onDismissRequest = { showSortDialog = false },
+            containerColor = Elevated,
+            title = { Text("Сортировка", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MenuSortOrder.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .clickable {
+                                    sortOrder = option
+                                    showSortDialog = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                option.label,
+                                color = if (sortOrder == option) Accent else TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = if (sortOrder == option) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (sortOrder == option) {
+                                Text("✓", color = Accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showSortDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
+                ) {
+                    Text("Готово", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun FavoritesScreen(
+    favorites: List<String>,
+    cart: Map<String, Int>,
+    onBack: () -> Unit,
+    onBrowseMenu: () -> Unit,
+    onProduct: (Food) -> Unit,
+    onFavorite: (Food) -> Unit,
+    onAdd: (Food) -> Unit
+) {
+    val favoriteProducts = MenuRepository.products.filter { favorites.contains(it.id) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary)
+            }
+            Column {
+                Text("Избранное", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (favoriteProducts.isEmpty()) "Сохранённые блюда появятся здесь"
+                    else favoriteProducts.size.toString() + " блюд сохранено",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        if (favoriteProducts.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    title = "Пока ничего нет",
+                    subtitle = "Нажимай на сердечко у понравившихся блюд — они соберутся здесь.",
+                    action = "Открыть меню",
+                    onAction = onBrowseMenu,
+                    icon = Icons.Filled.FavoriteBorder
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                items(favoriteProducts, key = { it.id }) { food ->
+                    ProductRow(
+                        food = food,
+                        isFavorite = true,
+                        quantity = cart[food.id] ?: 0,
+                        onOpen = { onProduct(food) },
+                        onFavorite = { onFavorite(food) },
+                        onAdd = { onAdd(food) }
                     )
                 }
             }
@@ -761,7 +915,11 @@ private fun ProductRow(
     onFavorite: () -> Unit,
     onAdd: () -> Unit
 ) {
-    Surface(color = SurfaceColor, shape = RoundedCornerShape(17.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        color = SurfaceColor,
+        shape = RoundedCornerShape(17.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(9.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -781,10 +939,10 @@ private fun ProductRow(
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                IconButton(onClick = onFavorite, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = onFavorite, modifier = Modifier.size(40.dp)) {
                     Icon(
                         if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Избранное",
+                        contentDescription = if (isFavorite) "Убрать из избранного" else "Добавить в избранное",
                         tint = if (isFavorite) Accent else TextSecondary,
                         modifier = Modifier.size(19.dp)
                     )
@@ -1097,50 +1255,177 @@ private fun OrdersScreen() {
 }
 
 @Composable
-private fun ProfileScreen() {
+private fun ProfileScreen(
+    favoriteCount: Int,
+    onFavorites: () -> Unit,
+    onOrders: () -> Unit
+) {
+    var dialogTitle by remember { mutableStateOf<String?>(null) }
+    var dialogMessage by remember { mutableStateOf("") }
+
+    val showInfo: (String, String) -> Unit = { title, message ->
+        dialogTitle = title
+        dialogMessage = message
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
     ) {
         ScreenHeader("Профиль", horizontalPadding = 0.dp)
         Spacer(Modifier.height(8.dp))
-        Surface(color = SurfaceColor, shape = RoundedCornerShape(18.dp)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF42271D), Color(0xFF252124), Color(0xFF1B1B1F))
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(58.dp).clip(CircleShape).background(Elevated),
+                    Modifier.size(62.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(Accent, Color(0xFF7A351B)))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Person, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
                 }
                 Spacer(Modifier.width(13.dp))
-                Column {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Гость Sushi_Time", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Войдите, чтобы сохранять заказы", color = TextMuted, fontSize = 11.sp)
+                    Text("Профиль пока не зарегистрирован", color = TextSecondary, fontSize = 11.sp)
+                    Text(
+                        "Войти или создать аккаунт  →",
+                        color = Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            showInfo(
+                                "Вход и регистрация",
+                                "Авторизация пока не подключена. Следующим этапом добавим безопасный вход по номеру телефона и синхронизацию профиля."
+                            )
+                        }.padding(top = 3.dp)
+                    )
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        listOf(
-            "Мои адреса" to Icons.Filled.LocationOn,
-            "Избранные блюда" to Icons.Filled.FavoriteBorder,
-            "История заказов" to Icons.Filled.ReceiptLong,
-            "Уведомления" to Icons.Filled.NotificationsNone,
-            "О приложении" to Icons.Filled.Info
-        ).forEach { item ->
-            Surface(color = SurfaceColor, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(bottom = 9.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { }.padding(15.dp),
-                    verticalAlignment = Alignment.CenterVertically
+
+        Spacer(Modifier.height(22.dp))
+        Text("МОЙ АККАУНТ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        Spacer(Modifier.height(9.dp))
+        ProfileMenuRow(
+            title = "Мои адреса",
+            subtitle = "Адрес доставки и география",
+            icon = Icons.Filled.LocationOn,
+            onClick = {
+                showInfo("Мои адреса", "Раздел адресов появится после подключения сервера и настройки фактических зон доставки Sushi_Time.")
+            }
+        )
+        ProfileMenuRow(
+            title = "Избранные блюда",
+            subtitle = if (favoriteCount == 0) "Пока нет сохранённых блюд" else "$favoriteCount блюд сохранено",
+            icon = Icons.Filled.FavoriteBorder,
+            trailing = if (favoriteCount > 0) favoriteCount.toString() else null,
+            onClick = onFavorites
+        )
+        ProfileMenuRow(
+            title = "История заказов",
+            subtitle = "Текущие и завершённые заказы",
+            icon = Icons.Filled.ReceiptLong,
+            onClick = onOrders
+        )
+
+        Spacer(Modifier.height(18.dp))
+        Text("ПОМОЩЬ И ИНФОРМАЦИЯ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+        Spacer(Modifier.height(9.dp))
+        ProfileMenuRow(
+            title = "Уведомления",
+            subtitle = "Статусы заказов и новости",
+            icon = Icons.Filled.NotificationsNone,
+            onClick = {
+                showInfo("Уведомления", "Настройки push-уведомлений подключим вместе с сервером и системой заказов. Важные сервисные уведомления будут отделены от рекламных.")
+            }
+        )
+        ProfileMenuRow(
+            title = "Поддержка",
+            subtitle = "Помощь по заказам и доставке",
+            icon = Icons.Filled.Info,
+            onClick = {
+                showInfo("Поддержка", "Контакты и форма обращения появятся после подтверждения официальных каналов поддержки Sushi_Time.")
+            }
+        )
+        ProfileMenuRow(
+            title = "О приложении",
+            subtitle = "Sushi_Time · версия 0.2.0",
+            icon = Icons.Filled.Storefront,
+            onClick = {
+                showInfo("Sushi_Time", "Версия 0.2.0 — тестовый Android-прототип. Меню и цены демонстрационные. Приём реальных заказов пока не включён.")
+            }
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Text("Sushi_Time  ·  сделано с заботой о вкусе", color = TextMuted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(12.dp))
+    }
+
+    if (dialogTitle != null) {
+        AlertDialog(
+            onDismissRequest = { dialogTitle = null },
+            containerColor = Elevated,
+            title = { Text(dialogTitle.orEmpty(), color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = { Text(dialogMessage, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp) },
+            confirmButton = {
+                Button(
+                    onClick = { dialogTitle = null },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
                 ) {
-                    Icon(item.second, contentDescription = null, tint = Accent)
-                    Spacer(Modifier.width(12.dp))
-                    Text(item.first, color = TextPrimary, fontSize = 13.sp)
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextMuted)
+                    Text("Понятно", fontWeight = FontWeight.Bold)
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    trailing: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(SurfaceColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Elevated),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(19.dp))
         }
-        Spacer(Modifier.height(10.dp))
-        Text("Sushi_Time  ·  версия 0.1.0", color = TextMuted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = TextMuted, fontSize = 10.sp)
+        }
+        if (!trailing.isNullOrBlank()) {
+            Text(
+                trailing,
+                color = Background,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(CircleShape).background(Accent).padding(horizontal = 7.dp, vertical = 4.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextMuted)
     }
 }
 
@@ -1159,7 +1444,8 @@ private fun EmptyState(
     title: String,
     subtitle: String,
     action: String? = null,
-    onAction: (() -> Unit)? = null
+    onAction: (() -> Unit)? = null,
+    icon: ImageVector = Icons.Filled.ShoppingCart
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -1170,7 +1456,7 @@ private fun EmptyState(
             Modifier.size(76.dp).clip(CircleShape).background(Elevated),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = Accent, modifier = Modifier.size(32.dp))
+            Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(32.dp))
         }
         Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(subtitle, color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 4)
