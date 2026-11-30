@@ -321,7 +321,7 @@ private fun BrandHeader(onNotifications: () -> Unit) {
         }
         Spacer(Modifier.width(9.dp))
         Text("Sushi_", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = ManropeFamily)
-        Text("Time", color = Accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.SansSerif)
+        Text("Time", color = Accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = ManropeFamily)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onNotifications) {
             Icon(Icons.Filled.NotificationsNone, contentDescription = "Уведомления", tint = TextPrimary)
@@ -438,8 +438,7 @@ private fun PromoBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("ПРЕДЛОЖЕНИЕ", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-            Text("Сеты роллов
-для хорошего вечера", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+            Text("Сеты роллов\nдля хорошего вечера", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
             Text("Скоро здесь будут акции Sushi_Time", color = TextSecondary, fontSize = 11.sp)
             Surface(color = Accent, shape = RoundedCornerShape(12.dp)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
