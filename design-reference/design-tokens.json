@@ -1,0 +1,77 @@
+{
+  "brand": {
+    "name": "Sushi_Time",
+    "platform": "Android",
+    "direction": "Premium Dark",
+    "status": "visual-concepts"
+  },
+  "colors": {
+    "background": "#0D0D0F",
+    "surface": "#1F1F22",
+    "surfaceElevated": "#2A2A2E",
+    "accent": "#FF6A2A",
+    "accentPressed": "#E9571C",
+    "accentSoft": "#FEE9D6",
+    "textPrimary": "#F8F8F8",
+    "textSecondary": "#B8B8BE",
+    "textMuted": "#85858D",
+    "divider": "#38383E",
+    "success": "#70C58A",
+    "warning": "#F4B85B",
+    "error": "#F16F63"
+  },
+  "typography": {
+    "display": {
+      "family": "Manrope",
+      "weights": [600, 700, 800]
+    },
+    "ui": {
+      "family": "Inter",
+      "weights": [400, 500, 600, 700]
+    },
+    "note": "Use Manrope for brand/display headings and Inter for controls, product descriptions, prices, and body copy."
+  },
+  "shape": {
+    "screenCornerDp": 28,
+    "cardCornerDp": 18,
+    "buttonCornerDp": 16,
+    "chipCornerDp": 999,
+    "iconStrokeDp": 1.8
+  },
+  "spacingDp": [4, 8, 12, 16, 20, 24, 32],
+  "navigation": [
+    { "id": "home", "label": "Главная" },
+    { "id": "menu", "label": "Меню" },
+    { "id": "cart", "label": "Корзина" },
+    { "id": "orders", "label": "Заказы" },
+    { "id": "profile", "label": "Профиль" }
+  ],
+  "components": {
+    "primaryButton": "Accent fill with high-contrast light label",
+    "secondaryButton": "Surface fill with subtle border",
+    "productCard": "Food photo first, clear title, short composition, price, add action",
+    "categoryChip": "Compact pill; selected state uses accent fill",
+    "cartBadge": "Small accent counter on the cart icon",
+    "bottomNavigation": "Persistent five-item bar; active destination uses accent"
+  },
+  "imagery": {
+    "style": "Premium food photography, dark studio background, warm side light, natural food textures",
+    "preferredRatios": {
+      "hero": "16:9",
+      "productCard": "4:3",
+      "category": "1:1"
+    },
+    "avoid": [
+      "stock-photo watermarks",
+      "inconsistent lighting between dishes",
+      "overly busy backgrounds",
+      "fake product names or prices in production"
+    ]
+  },
+  "android": {
+    "designApproach": "Native Android UI with reusable design tokens and accessible touch targets",
+    "minimumTouchTargetDp": 48,
+    "statusBar": "Dark background with light system icons",
+    "navigationBar": "Dark background with light system navigation"
+  }
+}
