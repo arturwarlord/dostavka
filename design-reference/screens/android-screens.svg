@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1250" width="1440" height="1250">
+    <defs>
+      <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#392017"/><stop offset=".55" stop-color="#793316"/><stop offset="1" stop-color="#171719"/></linearGradient>
+      <linearGradient id="food" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF9B52"/><stop offset=".45" stop-color="#E85C25"/><stop offset="1" stop-color="#3B211A"/></linearGradient>
+      <style>
+        .brand{font:700 22px Manrope,Arial;fill:#F5F5F5}.h{font:700 18px Manrope,Arial;fill:#F5F5F5}.body{font:500 13px Inter,Arial;fill:#F5F5F5}.tiny{font:500 10px Inter,Arial;fill:#F5F5F5}.label{font:700 17px Manrope,Arial;fill:#F5F5F5}.muted{fill:#B9B9BE;font:400 11px Inter,Arial}.orange{fill:#FF6A2A;font:700 14px Inter,Arial}.price{fill:#FF6A2A;font:700 16px Inter,Arial}.dark{fill:#0D0D0F}
+      </style>
+    </defs>
+    <rect width="100%" height="100%" fill="#101013"/>
+    <text x="28" y="28" fill="#FF6A2A" font-family="Manrope,Arial" font-weight="800" font-size="23">Sushi_Time</text>
+    <text x="1410" y="28" fill="#B9B9BE" font-family="Inter,Arial" text-anchor="end" font-size="12">ANDROID · PREMIUM DELIVERY · C + B</text>
+    
+    <g transform="translate(20 40)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Главная</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="20" y="42" class="brand">Sushi_<tspan fill="#FF6A2A">Time</tspan></text><circle cx="278" cy="34" r="12" fill="#2A2A2E"/><text x="20" y="80" class="muted">Доставка по адресу</text><text x="20" y="101" class="body">Ваш адрес доставки　⌄</text>
+      <rect x="14" y="124" width="292" height="128" rx="16" fill="url(#hero)"/><text x="28" y="161" class="h">Сеты роллов</text><text x="28" y="184" class="h">со скидкой</text><text x="28" y="222" class="orange" font-size="25">до −30%</text>
+      <text x="16" y="285" class="h">Категории</text>
+      <rect x="14" y="300" width="66" height="70" rx="12" fill="#2A2A2E"/><circle cx="47" cy="328" r="17" fill="#FF8A42" opacity=".9"/><text x="47" y="357" text-anchor="middle" class="tiny">Роллы</text><rect x="88" y="300" width="66" height="70" rx="12" fill="#2A2A2E"/><circle cx="121" cy="328" r="17" fill="#FF8A42" opacity=".9"/><text x="121" y="357" text-anchor="middle" class="tiny">Суши</text><rect x="162" y="300" width="66" height="70" rx="12" fill="#2A2A2E"/><circle cx="195" cy="328" r="17" fill="#C95A35" opacity=".9"/><text x="195" y="357" text-anchor="middle" class="tiny">Пицца</text><rect x="236" y="300" width="66" height="70" rx="12" fill="#2A2A2E"/><circle cx="269" cy="328" r="17" fill="#FF8A42" opacity=".9"/><text x="269" y="357" text-anchor="middle" class="tiny">Вок</text>
+      <text x="16" y="410" class="h">Популярное</text>
+      <rect x="14" y="424" width="138" height="72" rx="12" fill="#2A2A2E"/><rect x="166" y="424" width="140" height="72" rx="12" fill="#2A2A2E"/><text x="25" y="452" class="body">Филадельфия</text><text x="25" y="480" class="price">490 ₽</text><text x="178" y="452" class="body">Пепперони</text><text x="178" y="480" class="price">590 ₽</text></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(365 40)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Меню / категории</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="18" y="44" class="h">Меню</text><rect x="18" y="62" width="284" height="38" rx="12" fill="#2A2A2E"/><text x="32" y="86" class="muted">⌕  Поиск блюд</text>
+      <rect x="18" y="118" width="284" height="52" rx="13" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="48" cy="144" r="16" fill="#FF8A42"/><text x="78" y="149" class="body">Роллы</text><text x="278" y="149" class="orange">›</text><rect x="18" y="180" width="284" height="52" rx="13" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="48" cy="206" r="16" fill="#FF8A42"/><text x="78" y="211" class="body">Суши</text><text x="278" y="211" class="orange">›</text><rect x="18" y="242" width="284" height="52" rx="13" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="48" cy="268" r="16" fill="#D75B36"/><text x="78" y="273" class="body">Пицца</text><text x="278" y="273" class="orange">›</text><rect x="18" y="304" width="284" height="52" rx="13" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="48" cy="330" r="16" fill="#FF8A42"/><text x="78" y="335" class="body">Вок</text><text x="278" y="335" class="orange">›</text><rect x="18" y="366" width="284" height="52" rx="13" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="48" cy="392" r="16" fill="#FF8A42"/><text x="78" y="397" class="body">Сеты</text><text x="278" y="397" class="orange">›</text><rect x="18" y="428" width="284" height="52" rx="13" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="48" cy="454" r="16" fill="#FF8A42"/><text x="78" y="459" class="body">Напитки</text><text x="278" y="459" class="orange">›</text></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(710 40)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Каталог блюд</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="18" y="44" class="h">Роллы</text><text x="300" y="44" text-anchor="end" class="orange">⌕</text><rect x="18" y="60" width="60" height="28" rx="14" fill="#FF6A2A"/><text x="48" y="79" text-anchor="middle" class="tiny dark">Все</text><rect x="84" y="60" width="100" height="28" rx="14" fill="#2A2A2E"/><text x="134" y="79" text-anchor="middle" class="tiny">Запечённые</text><rect x="190" y="60" width="90" height="28" rx="14" fill="#2A2A2E"/><text x="235" y="79" text-anchor="middle" class="tiny">Острые</text>
+      <rect x="16" y="104" width="288" height="88" rx="14" fill="#1B1B1F"/><rect x="24" y="112" width="82" height="72" rx="10" fill="url(#food)"/><text x="118" y="132" class="body">Филадельфия</text><text x="118" y="152" class="tiny muted">Состав и описание</text><text x="118" y="178" class="price">490 ₽</text><rect x="264" y="150" width="28" height="28" rx="9" fill="#FF6A2A"/><text x="278" y="170" text-anchor="middle" class="body dark">+</text><rect x="16" y="202" width="288" height="88" rx="14" fill="#1B1B1F"/><rect x="24" y="210" width="82" height="72" rx="10" fill="url(#food)"/><text x="118" y="230" class="body">Дракон</text><text x="118" y="250" class="tiny muted">Состав и описание</text><text x="118" y="276" class="price">650 ₽</text><rect x="264" y="248" width="28" height="28" rx="9" fill="#FF6A2A"/><text x="278" y="268" text-anchor="middle" class="body dark">+</text><rect x="16" y="300" width="288" height="88" rx="14" fill="#1B1B1F"/><rect x="24" y="308" width="82" height="72" rx="10" fill="url(#food)"/><text x="118" y="328" class="body">Калифорния</text><text x="118" y="348" class="tiny muted">Состав и описание</text><text x="118" y="374" class="price">450 ₽</text><rect x="264" y="346" width="28" height="28" rx="9" fill="#FF6A2A"/><text x="278" y="366" text-anchor="middle" class="body dark">+</text><rect x="16" y="398" width="288" height="88" rx="14" fill="#1B1B1F"/><rect x="24" y="406" width="82" height="72" rx="10" fill="url(#food)"/><text x="118" y="426" class="body">Пепперони</text><text x="118" y="446" class="tiny muted">Состав и описание</text><text x="118" y="472" class="price">590 ₽</text><rect x="264" y="444" width="28" height="28" rx="9" fill="#FF6A2A"/><text x="278" y="464" text-anchor="middle" class="body dark">+</text></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(1055 40)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Карточка блюда</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <rect x="14" y="16" width="292" height="190" rx="16" fill="url(#food)"/><text x="20" y="238" class="h">Филадельфия</text><text x="20" y="262" class="muted">Лосось, сливочный сыр, огурец</text><rect x="18" y="280" width="88" height="38" rx="12" fill="#2A2A2E"/><rect x="116" y="280" width="88" height="38" rx="12" fill="#2A2A2E"/><rect x="214" y="280" width="88" height="38" rx="12" fill="#2A2A2E"/><text x="62" y="304" text-anchor="middle" class="tiny">250 г</text><text x="160" y="304" text-anchor="middle" class="tiny">8 шт.</text><text x="258" y="304" text-anchor="middle" class="tiny">Состав</text><text x="20" y="352" class="body">Состав</text><text x="20" y="375" class="muted">Лосось · сыр · огурец · рис</text><rect x="20" y="420" width="118" height="40" rx="12" fill="#2A2A2E"/><text x="79" y="446" text-anchor="middle" class="body">−　1　+</text><text x="292" y="447" text-anchor="end" class="price">490 ₽</text><rect x="18" y="474" width="284" height="42" rx="14" fill="#FF6A2A"/><text x="160" y="501" text-anchor="middle" class="body dark">Добавить в корзину</text></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(20 625)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Корзина</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="18" y="44" class="h">Корзина</text>
+      <rect x="16" y="64" width="288" height="78" rx="14" fill="#1B1B1F"/><rect x="24" y="72" width="68" height="62" rx="9" fill="url(#food)"/><text x="104" y="92" class="body">Филадельфия</text><text x="104" y="114" class="tiny muted">490 ₽</text><rect x="234" y="105" width="58" height="26" rx="9" fill="#2A2A2E"/><text x="263" y="123" text-anchor="middle" class="tiny">− 1 +</text><rect x="16" y="152" width="288" height="78" rx="14" fill="#1B1B1F"/><rect x="24" y="160" width="68" height="62" rx="9" fill="url(#food)"/><text x="104" y="180" class="body">Пепперони</text><text x="104" y="202" class="tiny muted">490 ₽</text><rect x="234" y="193" width="58" height="26" rx="9" fill="#2A2A2E"/><text x="263" y="211" text-anchor="middle" class="tiny">− 1 +</text><rect x="16" y="240" width="288" height="78" rx="14" fill="#1B1B1F"/><rect x="24" y="248" width="68" height="62" rx="9" fill="url(#food)"/><text x="104" y="268" class="body">Соус</text><text x="104" y="290" class="tiny muted">490 ₽</text><rect x="234" y="281" width="58" height="26" rx="9" fill="#2A2A2E"/><text x="263" y="299" text-anchor="middle" class="tiny">− 1 +</text>
+      <rect x="16" y="342" width="288" height="42" rx="12" fill="#2A2A2E"/><text x="30" y="369" class="muted">Промокод</text><text x="290" y="369" text-anchor="end" class="orange">Применить</text><text x="18" y="420" class="body">Товары</text><text x="300" y="420" text-anchor="end" class="body">1 080 ₽</text><text x="18" y="450" class="body">Доставка</text><text x="300" y="450" text-anchor="end" class="body">По тарифу</text><path d="M18 466H302" stroke="#3B3B40"/><text x="18" y="495" class="h">Итого</text><text x="300" y="495" text-anchor="end" class="price">1 080 ₽</text><rect x="18" y="514" width="284" height="1" fill="#333"/></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(365 625)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Оформление</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="18" y="44" class="h">Оформление</text><rect x="18" y="62" width="140" height="34" rx="14" fill="#FF6A2A"/><text x="88" y="84" text-anchor="middle" class="tiny dark">Доставка</text><rect x="164" y="62" width="138" height="34" rx="14" fill="#2A2A2E"/><text x="233" y="84" text-anchor="middle" class="tiny">Самовывоз</text>
+      <text x="18" y="128" class="tiny orange">Адрес</text><rect x="18" y="138" width="284" height="48" rx="12" fill="#1B1B1F" stroke="#3B3B40"/><text x="30" y="168" class="tiny">Укажите адрес доставки</text><text x="18" y="206" class="tiny orange">Время</text><rect x="18" y="216" width="284" height="48" rx="12" fill="#1B1B1F" stroke="#3B3B40"/><text x="30" y="246" class="tiny">Как можно скорее / выбрать слот</text><text x="18" y="284" class="tiny orange">Телефон</text><rect x="18" y="294" width="284" height="48" rx="12" fill="#1B1B1F" stroke="#3B3B40"/><text x="30" y="324" class="tiny">Контактный номер</text><text x="18" y="362" class="tiny orange">Комментарий</text><rect x="18" y="372" width="284" height="48" rx="12" fill="#1B1B1F" stroke="#3B3B40"/><text x="30" y="402" class="tiny">Комментарий курьеру</text>
+      <text x="18" y="458" class="body">Итого к оплате</text><text x="300" y="458" text-anchor="end" class="price">1 080 ₽</text><rect x="18" y="476" width="284" height="42" rx="14" fill="#FF6A2A"/><text x="160" y="503" text-anchor="middle" class="body dark">Перейти к оплате</text></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(710 625)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Оплата</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="18" y="44" class="h">Оплата</text><text x="18" y="78" class="muted">Выберите доступный способ</text>
+      <rect x="18" y="104" width="284" height="62" rx="14" fill="#1B1B1F" stroke="#FF6A2A"/><circle cx="46" cy="135" r="10" fill="none" stroke="#FF6A2A" stroke-width="2"/><text x="72" y="141" class="body">Онлайн-оплата</text><rect x="18" y="180" width="284" height="62" rx="14" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="46" cy="211" r="10" fill="none" stroke="#85858D" stroke-width="2"/><text x="72" y="217" class="body">При получении</text><rect x="18" y="256" width="284" height="62" rx="14" fill="#1B1B1F" stroke="#3B3B40"/><circle cx="46" cy="287" r="10" fill="none" stroke="#85858D" stroke-width="2"/><text x="72" y="293" class="body">Другой способ</text>
+      <rect x="18" y="356" width="284" height="84" rx="14" fill="#1B1B1F"/><text x="32" y="384" class="tiny muted">Сумма заказа</text><text x="288" y="384" text-anchor="end" class="price">1 080 ₽</text><text x="32" y="412" class="tiny muted">Оплата безопасно через провайдера</text><rect x="18" y="474" width="284" height="42" rx="14" fill="#FF6A2A"/><text x="160" y="501" text-anchor="middle" class="body dark">Подтвердить оплату</text></g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(1055 625)">
+      <text x="160" y="-10" text-anchor="middle" class="label">Статус заказа</text>
+      <rect width="320" height="530" rx="32" fill="#08080A" stroke="#77777E" stroke-width="2"/>
+      <rect x="8" y="8" width="304" height="514" rx="26" fill="#0D0D0F"/>
+      <text x="20" y="25" class="tiny muted">9:41</text><text x="300" y="25" text-anchor="end" class="tiny muted">●  Wi-Fi  100%</text>
+      <g transform="translate(8 38)">
+      <text x="18" y="44" class="h">Заказ № 8345</text><rect x="18" y="62" width="284" height="112" rx="16" fill="#1B1B1F"/><circle cx="76" cy="118" r="34" fill="#2A2A2E" stroke="#FF6A2A" stroke-width="4"/><text x="76" y="124" text-anchor="middle" class="orange">↗</text><text x="126" y="112" class="body">Готовим заказ</text><text x="126" y="137" class="tiny muted">Статус обновлён</text>
+      <circle cx="40" cy="220" r="10" fill="#22C55E"/><path d="M40 232V266" stroke="#48484D" stroke-width="2"/><text x="66" y="225" class="body">Заказ принят</text><text x="66" y="244" class="tiny muted">Заказ зарегистрирован</text><circle cx="40" cy="276" r="10" fill="#22C55E"/><path d="M40 288V322" stroke="#48484D" stroke-width="2"/><text x="66" y="281" class="body">Готовится</text><text x="66" y="300" class="tiny muted">Ресторан готовит блюда</text><circle cx="40" cy="332" r="10" fill="#FF6A2A"/><path d="M40 344V378" stroke="#48484D" stroke-width="2"/><text x="66" y="337" class="body">Передан курьеру</text><text x="66" y="356" class="tiny muted">Ожидает курьера</text><circle cx="40" cy="388" r="10" fill="#2A2A2E"/><path d="M40 400V434" stroke="#48484D" stroke-width="2"/><text x="66" y="393" class="body">В пути</text><text x="66" y="412" class="tiny muted">Курьер направляется к вам</text><circle cx="40" cy="444" r="10" fill="#2A2A2E"/><path d="M40 456V490" stroke="#48484D" stroke-width="2"/><text x="66" y="449" class="body">Доставлен</text><text x="66" y="468" class="tiny muted">После вручения заказа</text>
+    </g>
+      <path d="M120 515h80" stroke="#F5F5F5" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <text x="22" y="1215" fill="#B9B9BE" font-family="Inter,Arial" font-size="12">Демонстрационные данные. Реальные цены, меню, статусы, методы оплаты и адреса подключаются после подтверждения бизнес-правил.</text>
+  </svg>
