@@ -80,8 +80,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.sushitime.app.ui.theme.ManropeFamily
+import com.sushitime.app.ui.theme.SushiTypography
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,7 +143,8 @@ private fun SushiTimeApp() {
             onSurface = TextPrimary,
             secondary = Accent,
             onBackground = TextPrimary
-        )
+        ),
+        typography = SushiTypography
     ) {
         Scaffold(
             containerColor = Background,
@@ -318,7 +320,7 @@ private fun BrandHeader(onNotifications: () -> Unit) {
             Text("🍣", fontSize = 22.sp)
         }
         Spacer(Modifier.width(9.dp))
-        Text("Sushi_", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.SansSerif)
+        Text("Sushi_", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = ManropeFamily)
         Text("Time", color = Accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.SansSerif)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onNotifications) {
