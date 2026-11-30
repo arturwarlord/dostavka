@@ -3,6 +3,7 @@ package com.sushitime.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -80,6 +81,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import com.sushitime.app.ui.theme.ManropeFamily
 import com.sushitime.app.ui.theme.SushiTypography
@@ -504,27 +507,46 @@ private fun CategoryTile(label: String, emoji: String, onClick: () -> Unit) {
 
 @Composable
 private fun FoodArtwork(food: Food, modifier: Modifier = Modifier, large: Boolean = false) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFF6B3521),
-                        Color(0xFF2B201D),
-                        Color(0xFF171719)
-                    )
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(if (large) 105.dp else 64.dp)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0x66FF8C45), Color.Transparent)))
+    val imageRes = when (food.id) {
+        "philadelphia" -> R.drawable.food_philadelphia
+        "dragon" -> R.drawable.food_dragon
+        "california" -> R.drawable.food_california
+        "baked" -> R.drawable.food_baked_roll
+        "pepperoni" -> R.drawable.food_pepperoni
+        "wok" -> R.drawable.food_chicken_wok
+        else -> 0
+    }
+
+    if (imageRes != 0) {
+        Image(
+            painter = painterResource(imageRes),
+            contentDescription = food.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(14.dp))
         )
-        Text(food.emoji, fontSize = if (large) 62.sp else 37.sp)
+    } else {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF6B3521),
+                            Color(0xFF2B201D),
+                            Color(0xFF171719)
+                        )
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (large) 105.dp else 64.dp)
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0x66FF8C45), Color.Transparent)))
+            )
+            Text(food.emoji, fontSize = if (large) 62.sp else 37.sp)
+        }
     }
 }
 
