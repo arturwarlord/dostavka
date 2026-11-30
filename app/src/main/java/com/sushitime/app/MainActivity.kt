@@ -199,6 +199,10 @@ private fun SushiTimeApp() {
                     selectedTab == AppTab.Home -> HomeScreen(
                         cartCount = cartCount,
                         favorites = favorites,
+                        onFavorite = { food ->
+                            if (favorites.contains(food.id)) favorites.remove(food.id)
+                            else favorites.add(food.id)
+                        },
                         onCategory = {
                             selectedCategory = it
                             selectedTab = AppTab.Menu
@@ -336,6 +340,7 @@ private fun BrandHeader(onNotifications: () -> Unit) {
 private fun HomeScreen(
     cartCount: Int,
     favorites: List<String>,
+    onFavorite: (Food) -> Unit,
     onCategory: (String) -> Unit,
     onProduct: (Food) -> Unit,
     onAdd: (Food) -> Unit,
@@ -403,6 +408,7 @@ private fun HomeScreen(
                         food = food,
                         isFavorite = favorites.contains(food.id),
                         onOpen = { onProduct(food) },
+                        onFavorite = { onFavorite(food) },
                         onAdd = { onAdd(food) }
                     )
                 }
@@ -555,6 +561,7 @@ private fun CompactProductCard(
     food: Food,
     isFavorite: Boolean,
     onOpen: () -> Unit,
+    onFavorite: () -> Unit,
     onAdd: () -> Unit
 ) {
     Surface(
@@ -566,10 +573,15 @@ private fun CompactProductCard(
             Box {
                 FoodArtwork(food, Modifier.fillMaxWidth().height(112.dp), large = true)
                 IconButton(
-                    onClick = onOpen,
+                    onClick = onFavorite,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(34.dp)
                 ) {
-                    Icon(Icons.Filled.FavoriteBorder, contentDescription = "В избранное", tint = TextPrimary, modifier = Modifier.size(19.dp))
+                    Icon(
+                        if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Убрать из избранного" else "В избранное",
+                        tint = if (isFavorite) Accent else TextPrimary,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
             }
             Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
