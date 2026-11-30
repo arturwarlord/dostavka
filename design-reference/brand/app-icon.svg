@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Sushi_Time Android app icon concept</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#29292E"/>
+      <stop offset=".55" stop-color="#151518"/>
+      <stop offset="1" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF9A58"/>
+      <stop offset="1" stop-color="#FF5B22"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(40 35) rotate(-19 216 220)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M212 68 L381 12" stroke="#F8F8F8" stroke-width="17" fill="none"/>
+    <path d="M234 95 L405 39" stroke="#FF6A2A" stroke-width="17" fill="none"/>
+    <ellipse cx="207" cy="282" rx="153" ry="102" fill="#F5F0E8"/>
+    <ellipse cx="207" cy="269" rx="145" ry="91" fill="url(#orange)"/>
+    <path d="M79 239 C128 199 184 195 238 214 C275 226 312 247 341 276" fill="none" stroke="#FFE4D4" stroke-width="18"/>
+    <path d="M70 275 C126 239 187 239 248 257 C284 269 315 290 336 311" fill="none" stroke="#E64D1B" stroke-width="12"/>
+    <ellipse cx="207" cy="269" rx="145" ry="91" fill="none" stroke="#FFF0E6" stroke-width="12"/>
+    <path d="M170 220 C190 202 222 205 236 225 C248 243 239 269 219 280 C197 293 167 278 162 255 C159 241 162 229 170 220Z" fill="#FAF7F1"/>
+    <path d="M180 220 C200 212 218 222 220 239 C222 253 208 265 193 264" fill="none" stroke="#70C58A" stroke-width="15"/>
+    <circle cx="120" cy="249" r="7" fill="#252529"/>
+    <circle cx="285" cy="259" r="7" fill="#252529"/>
+    <circle cx="135" cy="319" r="6" fill="#252529"/>
+    <circle cx="274" cy="324" r="6" fill="#252529"/>
+  </g>
+  <rect x="4" y="4" width="504" height="504" rx="108" fill="none" stroke="#FF6A2A" stroke-opacity=".72" stroke-width="8"/>
+</svg>
