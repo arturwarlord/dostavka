@@ -11,6 +11,13 @@ data class Food(
     val emoji: String
 )
 
+enum class MenuSortOrder(val label: String) {
+    POPULAR("Популярное"),
+    PRICE_ASC("Сначала дешевле"),
+    PRICE_DESC("Сначала дороже"),
+    NAME_ASC("По названию")
+}
+
 object MenuRepository {
     val categories = listOf("Все", "Роллы", "Суши", "Пицца", "Вок", "Сеты", "Напитки")
 
@@ -24,4 +31,12 @@ object MenuRepository {
         Food("nigiri", "Нигири с лососем", "Рис, свежий лосось", "Суши", 190, "70 г", "2 шт.", "🍣"),
         Food("set", "Сет Фирменный", "Ассорти популярных роллов", "Сеты", 1490, "900 г", "32 шт.", "🍱")
     )
+
+    fun sortProducts(products: List<Food>, order: MenuSortOrder): List<Food> =
+        when (order) {
+            MenuSortOrder.POPULAR -> products
+            MenuSortOrder.PRICE_ASC -> products.sortedBy { it.price }
+            MenuSortOrder.PRICE_DESC -> products.sortedByDescending { it.price }
+            MenuSortOrder.NAME_ASC -> products.sortedBy { it.name.lowercase() }
+        }
 }
