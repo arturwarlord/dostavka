@@ -1,18 +1,21 @@
-# Визуальные концепции
+# Sushi_Time — Android screen references
 
-В переписке созданы несколько растровых boards с Android-экранами Sushi_Time:
-- главная + меню;
-- сквозной поток: главная, меню, блюдо, корзина, отслеживание;
-- расширенный набор: каталог, карточка блюда, корзина, оформление и дополнительные разделы.
+## Selected direction
+- Screen layout and customer flow: C — Premium Delivery
+- Brand mark and palette: B — Premium Brand
+- Platform: Android
 
-Эти изображения используются только как визуальные референсы. Это не финальные спецификации и не готовые Android-экраны.
+## Files in this folder
+- `android-screens.svg` — editable source storyboard for the core app screens.
+- `README.md` — this file.
 
-## Хранение
-Растровые файлы PNG/JPG должны находиться в этой папке после загрузки в репозиторий. Пока в ней нет бинарных макетов: используемый GitHub-коннектор поддерживает запись UTF-8 файлов, но не бинарные загрузки. Не добавлять фиктивные ссылки на изображения и не считать макеты сохранёнными в GitHub, пока они физически не появятся в каталоге.
+## Complete screen coverage
+The visual pack in the chat shows splash, home, menu categories, product catalog, product detail, cart, checkout, payment, active order tracking, order history, profile, favorites, promotions/bonuses, and notifications.
 
-После загрузки называть файлы по схеме:
-- `concept-a-home-menu.jpg`
-- `concept-b-full-flow.jpg`
-- `concept-c-checkout-flow.jpg`
+The full interaction and state requirements are written in `../screen-specs.md`.
 
-Для каждой версии фиксировать дату, выбранные экраны и статус: draft / selected / superseded.
+## Raster reference boards
+Two higher-fidelity PNG design boards were generated and exported in the chat archive `Sushi_Time_final_design.zip`. They are not stored in this GitHub directory because the connected GitHub writing action in this chat accepts UTF-8 text/SVG, not binary image attachments. The archive is available in the conversation.
+
+## Important
+The photographs, user details, addresses, prices, discounts and payment details shown in the mockups are demonstrative only. Replace with official Sushi_Time data before production.
