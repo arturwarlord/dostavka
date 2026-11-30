@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
@@ -88,9 +89,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import com.sushitime.app.ui.theme.ManropeFamily
 import com.sushitime.app.ui.theme.SushiTypography
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sushitime.app.data.AuthValidation
 import com.sushitime.app.data.Food
 import com.sushitime.app.data.MenuRepository
 import com.sushitime.app.data.MenuSortOrder
@@ -130,11 +133,21 @@ private fun SushiTimeApp() {
     var selectedProduct by remember { mutableStateOf<Food?>(null) }
     var showCheckout by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
+    var showAuthFlow by remember { mutableStateOf(false) }
+    var showProfileEditor by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Все") }
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("sushi_time_local_v1", android.content.Context.MODE_PRIVATE)
     }
+    var demoProfileActive by remember {
+        mutableStateOf(preferences.getBoolean("demo_profile_active", false))
+    }
+    var profileName by remember {
+        mutableStateOf(preferences.getString("demo_profile_name", "").orEmpty())
+    }
+    var sessionPhone by remember { mutableStateOf("") }
+
     val cart = remember {
         mutableStateMapOf<String, Int>().apply {
             preferences.getString("cart_items", "").orEmpty()
@@ -186,7 +199,9 @@ private fun SushiTimeApp() {
             containerColor = Background,
             contentWindowInsets = WindowInsets(0.dp),
             bottomBar = {
-                if (selectedProduct == null && !showCheckout && !showFavorites) {
+                if (selectedProduct == null && !showCheckout && !showFavorites &&
+                    !showAuthFlow && !showProfileEditor
+                ) {
                     BottomNavigation(
                         selected = selectedTab,
                         cartCount = cartCount,
@@ -240,6 +255,40 @@ private fun SushiTimeApp() {
                         },
                         onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 }
                     )
+                    showAuthFlow -> AuthFlowScreen(
+                        onBack = { showAuthFlow = false },
+                        onComplete = { name, phone ->
+                            profileName = name.trim()
+                            sessionPhone = phone
+                            demoProfileActive = true
+                            preferences.edit()
+                                .putBoolean("demo_profile_active", true)
+                                .putString("demo_profile_name", profileName)
+                                .apply()
+                            showAuthFlow = false
+                            selectedTab = AppTab.Profile
+                        }
+                    )
+                    showProfileEditor -> ProfileEditScreen(
+                        initialName = profileName,
+                        sessionPhone = sessionPhone,
+                        onBack = { showProfileEditor = false },
+                        onSave = { name ->
+                            profileName = name.trim()
+                            preferences.edit().putString("demo_profile_name", profileName).apply()
+                            showProfileEditor = false
+                        },
+                        onSignOut = {
+                            demoProfileActive = false
+                            profileName = ""
+                            sessionPhone = ""
+                            preferences.edit()
+                                .putBoolean("demo_profile_active", false)
+                                .remove("demo_profile_name")
+                                .apply()
+                            showProfileEditor = false
+                        }
+                    )
                     showCheckout -> CheckoutScreen(
                         total = cartTotal,
                         onBack = { showCheckout = false },
@@ -287,6 +336,10 @@ private fun SushiTimeApp() {
                     selectedTab == AppTab.Orders -> OrdersScreen()
                     selectedTab == AppTab.Profile -> ProfileScreen(
                         favoriteCount = favorites.size,
+                        demoProfileActive = demoProfileActive,
+                        profileName = profileName,
+                        onSignIn = { showAuthFlow = true },
+                        onEditProfile = { showProfileEditor = true },
                         onFavorites = { showFavorites = true },
                         onOrders = { selectedTab = AppTab.Orders }
                     )
@@ -1257,12 +1310,15 @@ private fun OrdersScreen() {
 @Composable
 private fun ProfileScreen(
     favoriteCount: Int,
+    demoProfileActive: Boolean,
+    profileName: String,
+    onSignIn: () -> Unit,
+    onEditProfile: () -> Unit,
     onFavorites: () -> Unit,
     onOrders: () -> Unit
 ) {
     var dialogTitle by remember { mutableStateOf<String?>(null) }
     var dialogMessage by remember { mutableStateOf("") }
-
     val showInfo: (String, String) -> Unit = { title, message ->
         dialogTitle = title
         dialogMessage = message
@@ -1276,11 +1332,8 @@ private fun ProfileScreen(
         Box(
             modifier = Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF42271D), Color(0xFF252124), Color(0xFF1B1B1F))
-                    )
-                )
+                .background(Brush.linearGradient(listOf(Color(0xFF42271D), Color(0xFF252124), Color(0xFF1B1B1F))))
+                .clickable { if (demoProfileActive) onEditProfile() else onSignIn() }
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1289,25 +1342,23 @@ private fun ProfileScreen(
                         .background(Brush.linearGradient(listOf(Accent, Color(0xFF7A351B)))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    if (demoProfileActive) {
+                        Text(profileName.trim().take(1).uppercase().ifBlank { "S" }, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                    }
                 }
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Гость Sushi_Time", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Профиль пока не зарегистрирован", color = TextSecondary, fontSize = 11.sp)
+                    Text(if (demoProfileActive) profileName else "Гость Sushi_Time", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (demoProfileActive) "Локальный демо-профиль" else "Создайте профиль для тестирования", color = TextSecondary, fontSize = 11.sp)
                     Text(
-                        "Войти или создать аккаунт  →",
-                        color = Accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable {
-                            showInfo(
-                                "Вход и регистрация",
-                                "Авторизация пока не подключена. Следующим этапом добавим безопасный вход по номеру телефона и синхронизацию профиля."
-                            )
-                        }.padding(top = 3.dp)
+                        if (demoProfileActive) "Редактировать профиль  →" else "Войти или создать профиль  →",
+                        color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 3.dp)
                     )
                 }
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextSecondary)
             }
         }
 
@@ -1318,9 +1369,7 @@ private fun ProfileScreen(
             title = "Мои адреса",
             subtitle = "Адрес доставки и география",
             icon = Icons.Filled.LocationOn,
-            onClick = {
-                showInfo("Мои адреса", "Раздел адресов появится после подключения сервера и настройки фактических зон доставки Sushi_Time.")
-            }
+            onClick = { showInfo("Мои адреса", "Раздел адресов появится после подключения сервера и настройки фактических зон доставки Sushi_Time.") }
         )
         ProfileMenuRow(
             title = "Избранные блюда",
@@ -1343,25 +1392,19 @@ private fun ProfileScreen(
             title = "Уведомления",
             subtitle = "Статусы заказов и новости",
             icon = Icons.Filled.NotificationsNone,
-            onClick = {
-                showInfo("Уведомления", "Настройки push-уведомлений подключим вместе с сервером и системой заказов. Важные сервисные уведомления будут отделены от рекламных.")
-            }
+            onClick = { showInfo("Уведомления", "Настройки push-уведомлений подключим вместе с сервером и системой заказов. Важные сервисные уведомления будут отделены от рекламных.") }
         )
         ProfileMenuRow(
             title = "Поддержка",
             subtitle = "Помощь по заказам и доставке",
             icon = Icons.Filled.Info,
-            onClick = {
-                showInfo("Поддержка", "Контакты и форма обращения появятся после подтверждения официальных каналов поддержки Sushi_Time.")
-            }
+            onClick = { showInfo("Поддержка", "Контакты и форма обращения появятся после подтверждения официальных каналов поддержки Sushi_Time.") }
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.2.0",
+            subtitle = "Sushi_Time · версия 0.3.0",
             icon = Icons.Filled.Storefront,
-            onClick = {
-                showInfo("Sushi_Time", "Версия 0.2.0 — тестовый Android-прототип. Меню и цены демонстрационные. Приём реальных заказов пока не включён.")
-            }
+            onClick = { showInfo("Sushi_Time", "Версия 0.3.0 — тестовый Android-прототип. Профиль и проверка кода работают в локальном демонстрационном режиме. SMS, настоящие аккаунты и приём заказов не подключены.") }
         )
 
         Spacer(Modifier.height(14.dp))
@@ -1376,14 +1419,260 @@ private fun ProfileScreen(
             title = { Text(dialogTitle.orEmpty(), color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = { Text(dialogMessage, color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp) },
             confirmButton = {
-                Button(
-                    onClick = { dialogTitle = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
-                ) {
+                Button(onClick = { dialogTitle = null }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)) {
                     Text("Понятно", fontWeight = FontWeight.Bold)
                 }
             }
         )
+    }
+}
+
+private enum class AuthStep { PHONE, CODE, REGISTER }
+
+@Composable
+private fun AuthFlowScreen(
+    onBack: () -> Unit,
+    onComplete: (name: String, phone: String) -> Unit
+) {
+    var step by remember { mutableStateOf(AuthStep.PHONE) }
+    var phone by remember { mutableStateOf("+") }
+    var code by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = {
+                when (step) {
+                    AuthStep.PHONE -> onBack()
+                    AuthStep.CODE -> { step = AuthStep.PHONE; error = null }
+                    AuthStep.REGISTER -> { step = AuthStep.CODE; error = null }
+                }
+            }) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary)
+            }
+            Column {
+                Text("Sushi_Time", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Личный профиль", color = TextMuted, fontSize = 10.sp)
+            }
+        }
+
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.size(66.dp).clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF4A2517), Color(0xFF171719)))),
+                contentAlignment = Alignment.Center
+            ) { Text("🍣", fontSize = 34.sp) }
+
+            when (step) {
+                AuthStep.PHONE -> {
+                    Text("Вход или регистрация", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Укажи номер телефона в международном формате. Он понадобится для связи по заказу.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("НОМЕР ТЕЛЕФОНА", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = AuthValidation.normalizePhone(it).take(16); error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("+49 151 1234 5678", color = TextMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
+                            focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
+                            cursorColor = Accent
+                        )
+                    )
+                    if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp)
+                    Button(
+                        onClick = {
+                            if (AuthValidation.isValidPhone(phone)) {
+                                phone = AuthValidation.normalizePhone(phone)
+                                step = AuthStep.CODE
+                                error = null
+                            } else error = "Проверь номер: нужен код страны и 10–15 цифр."
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = AuthValidation.isValidPhone(phone),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
+                        shape = RoundedCornerShape(15.dp)
+                    ) { Text("Продолжить", fontWeight = FontWeight.Bold) }
+                    DemoNotice("Демонстрационный режим", "Реальное SMS пока не отправляется. На следующем экране будет показан тестовый код.")
+                }
+                AuthStep.CODE -> {
+                    Text("Подтверждение номера", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Введи шестизначный код для номера $phone.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("000000", color = TextMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
+                            focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
+                            cursorColor = Accent
+                        )
+                    )
+                    if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp)
+                    DemoNotice("Тестовый код: 000000", "Это локальная проверка интерфейса. Номер не подтверждается SMS-сервисом и не создаёт реальный аккаунт.")
+                    Button(
+                        onClick = {
+                            if (AuthValidation.isValidCode(code) && code == AuthValidation.DEMO_CODE) {
+                                step = AuthStep.REGISTER
+                                error = null
+                            } else error = "Неверный код. Для теста введи 000000."
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = AuthValidation.isValidCode(code),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
+                        shape = RoundedCornerShape(15.dp)
+                    ) { Text("Подтвердить код", fontWeight = FontWeight.Bold) }
+                    Text(
+                        "Изменить номер", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).clickable { step = AuthStep.PHONE; code = ""; error = null }.padding(8.dp)
+                    )
+                }
+                AuthStep.REGISTER -> {
+                    Text("Как к тебе обращаться?", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Имя будет отображаться в твоём локальном профиле Sushi_Time.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(60); error = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Твоё имя", color = TextMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
+                            focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
+                            cursorColor = Accent
+                        )
+                    )
+                    if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp)
+                    DemoNotice("Сохранение на устройстве", "Пока создаётся только демонстрационный профиль. Он не синхронизируется с другими устройствами.")
+                    Button(
+                        onClick = {
+                            if (AuthValidation.isValidName(name)) onComplete(name.trim(), phone)
+                            else error = "Введи имя длиной от 2 до 60 символов."
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = AuthValidation.isValidName(name),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
+                        shape = RoundedCornerShape(15.dp)
+                    ) { Text("Создать демо-профиль", fontWeight = FontWeight.Bold) }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProfileEditScreen(
+    initialName: String,
+    sessionPhone: String,
+    onBack: () -> Unit,
+    onSave: (String) -> Unit,
+    onSignOut: () -> Unit
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary) }
+            Text("Редактирование профиля", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Text("Твоё имя", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("Измени имя, которое отображается в приложении.", color = TextSecondary, fontSize = 13.sp)
+            OutlinedTextField(
+                value = name, onValueChange = { name = it.take(60) },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Имя") },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
+                    focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                    focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
+                    cursorColor = Accent
+                )
+            )
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Телефон", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (sessionPhone.isNotBlank()) sessionPhone else "Не сохранён в локальном демо-профиле", color = TextPrimary, fontSize = 13.sp)
+                    Text("Для изменения номера и его подтверждения потребуется реальный SMS-сервис.", color = TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                }
+            }
+            DemoNotice("Локальный профиль", "Имя сохраняется только на этом устройстве. Настоящая авторизация, защита сессии и облачная синхронизация ещё не подключены.")
+            Button(
+                onClick = { if (AuthValidation.isValidName(name)) onSave(name.trim()) },
+                enabled = AuthValidation.isValidName(name),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
+                shape = RoundedCornerShape(15.dp)
+            ) { Text("Сохранить изменения", fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = { showSignOutDialog = true },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Elevated, contentColor = Color(0xFFEF7770)),
+                shape = RoundedCornerShape(15.dp)
+            ) { Text("Выйти из демо-профиля", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            containerColor = Elevated,
+            title = { Text("Выйти из профиля?", color = TextPrimary) },
+            text = { Text("Имя профиля будет удалено с этого устройства. Корзина и избранное останутся на месте.", color = TextSecondary) },
+            confirmButton = {
+                Button(onClick = { showSignOutDialog = false; onSignOut() }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)) {
+                    Text("Выйти")
+                }
+            },
+            dismissButton = {
+                Button(onClick = { showSignOutDialog = false }, colors = ButtonDefaults.buttonColors(containerColor = SurfaceColor, contentColor = TextPrimary)) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DemoNotice(title: String, message: String) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = SurfaceColor, shape = RoundedCornerShape(14.dp)) {
+        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Filled.Info, contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(9.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(message, color = TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+        }
     }
 }
 
