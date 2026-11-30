@@ -1,0 +1,1121 @@
+package com.sushitime.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sushitime.app.data.Food
+import com.sushitime.app.data.MenuRepository
+
+private val Background = Color(0xFF0D0D0F)
+private val SurfaceColor = Color(0xFF1B1B1F)
+private val Elevated = Color(0xFF2A2A2E)
+private val Accent = Color(0xFFFF6A2A)
+private val AccentPressed = Color(0xFFE9571C)
+private val TextPrimary = Color(0xFFF5F5F5)
+private val TextSecondary = Color(0xFFB9B9BE)
+private val TextMuted = Color(0xFF85858D)
+private val Stroke = Color(0xFF3B3B40)
+private val Success = Color(0xFF22C55E)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(13, 13, 15)
+        window.navigationBarColor = android.graphics.Color.rgb(13, 13, 15)
+        window.decorView.systemUiVisibility = 0
+        setContent { SushiTimeApp() }
+    }
+}
+
+private enum class AppTab(val label: String, val icon: ImageVector) {
+    Home("Главная", Icons.Filled.Home),
+    Menu("Меню", Icons.Filled.GridView),
+    Cart("Корзина", Icons.Filled.ShoppingCart),
+    Orders("Заказы", Icons.Filled.ReceiptLong),
+    Profile("Профиль", Icons.Filled.Person)
+}
+
+@Composable
+private fun SushiTimeApp() {
+    var selectedTab by remember { mutableStateOf(AppTab.Home) }
+    var selectedProduct by remember { mutableStateOf<Food?>(null) }
+    var showCheckout by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("Все") }
+    val cart = remember { mutableStateMapOf<String, Int>() }
+    val favorites = remember { mutableStateListOf<String>() }
+
+    val cartCount = cart.values.sum()
+    val cartItems = MenuRepository.products.mapNotNull { food ->
+        val quantity = cart[food.id] ?: 0
+        if (quantity > 0) food to quantity else null
+    }
+    val cartTotal = cartItems.sumOf { it.first.price * it.second }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Accent,
+            onPrimary = Background,
+            background = Background,
+            surface = SurfaceColor,
+            onSurface = TextPrimary,
+            secondary = Accent,
+            onBackground = TextPrimary
+        )
+    ) {
+        Scaffold(
+            containerColor = Background,
+            contentWindowInsets = WindowInsets(0.dp),
+            bottomBar = {
+                if (selectedProduct == null && !showCheckout) {
+                    BottomNavigation(
+                        selected = selectedTab,
+                        cartCount = cartCount,
+                        onSelect = {
+                            selectedTab = it
+                            selectedProduct = null
+                        }
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .background(Background)
+            ) {
+                when {
+                    selectedProduct != null -> ProductDetailsScreen(
+                        food = selectedProduct!!,
+                        quantity = cart[selectedProduct!!.id] ?: 0,
+                        isFavorite = favorites.contains(selectedProduct!!.id),
+                        onBack = { selectedProduct = null },
+                        onFavorite = {
+                            val id = selectedProduct!!.id
+                            if (favorites.contains(id)) favorites.remove(id) else favorites.add(id)
+                        },
+                        onAdd = {
+                            val id = selectedProduct!!.id
+                            cart[id] = (cart[id] ?: 0) + 1
+                        },
+                        onRemove = {
+                            val id = selectedProduct!!.id
+                            val count = cart[id] ?: 0
+                            if (count <= 1) cart.remove(id) else cart[id] = count - 1
+                        }
+                    )
+                    showCheckout -> CheckoutScreen(
+                        total = cartTotal,
+                        onBack = { showCheckout = false },
+                        onInfo = { selectedTab = AppTab.Orders; showCheckout = false }
+                    )
+                    selectedTab == AppTab.Home -> HomeScreen(
+                        cartCount = cartCount,
+                        favorites = favorites,
+                        onCategory = {
+                            selectedCategory = it
+                            selectedTab = AppTab.Menu
+                        },
+                        onProduct = { selectedProduct = it },
+                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 },
+                        onNotifications = { selectedTab = AppTab.Orders }
+                    )
+                    selectedTab == AppTab.Menu -> MenuScreen(
+                        initialCategory = selectedCategory,
+                        favorites = favorites,
+                        cart = cart,
+                        onCategory = { selectedCategory = it },
+                        onProduct = { selectedProduct = it },
+                        onFavorite = { food ->
+                            if (favorites.contains(food.id)) favorites.remove(food.id)
+                            else favorites.add(food.id)
+                        },
+                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 }
+                    )
+                    selectedTab == AppTab.Cart -> CartScreen(
+                        items = cartItems,
+                        total = cartTotal,
+                        onBackToMenu = { selectedTab = AppTab.Menu },
+                        onCheckout = { showCheckout = true },
+                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 },
+                        onRemove = { food ->
+                            val count = cart[food.id] ?: 0
+                            if (count <= 1) cart.remove(food.id) else cart[food.id] = count - 1
+                        },
+                        onDelete = { food -> cart.remove(food.id) }
+                    )
+                    selectedTab == AppTab.Orders -> OrdersScreen()
+                    selectedTab == AppTab.Profile -> ProfileScreen()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavigation(
+    selected: AppTab,
+    cartCount: Int,
+    onSelect: (AppTab) -> Unit
+) {
+    Surface(color = SurfaceColor, tonalElevation = 0.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(68.dp)
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppTab.entries.forEach { tab ->
+                val active = tab == selected
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onSelect(tab) }
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Box {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (active) Accent else TextMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        if (tab == AppTab.Cart && cartCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(15.dp)
+                                    .clip(CircleShape)
+                                    .background(Accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (cartCount > 9) "9+" else cartCount.toString(),
+                                    color = Background,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = tab.label,
+                        color = if (active) Accent else TextMuted,
+                        fontSize = 10.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandHeader(onNotifications: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF4A2517), Color(0xFF171719)))
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("🍣", fontSize = 22.sp)
+        }
+        Spacer(Modifier.width(9.dp))
+        Text("Sushi_", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.SansSerif)
+        Text("Time", color = Accent, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.SansSerif)
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onNotifications) {
+            Icon(Icons.Filled.NotificationsNone, contentDescription = "Уведомления", tint = TextPrimary)
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    cartCount: Int,
+    favorites: List<String>,
+    onCategory: (String) -> Unit,
+    onProduct: (Food) -> Unit,
+    onAdd: (Food) -> Unit,
+    onNotifications: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item { BrandHeader(onNotifications) }
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(SurfaceColor)
+                    .clickable { onCategory("Все") }
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = Accent)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Доставка по адресу", color = TextMuted, fontSize = 11.sp)
+                    Text("Выберите адрес доставки", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextSecondary)
+            }
+        }
+        item {
+            PromoBanner(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                onClick = { onCategory("Сеты") }
+            )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Категории", action = "Все", onAction = { onCategory("Все") })
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    val categoryItems = listOf(
+                        "Роллы" to "🍣", "Суши" to "🍙", "Пицца" to "🍕",
+                        "Вок" to "🍜", "Сеты" to "🍱", "Напитки" to "🥤"
+                    )
+                    items(categoryItems) { item ->
+                        CategoryTile(item.first, item.second) { onCategory(item.first) }
+                    }
+                }
+            }
+        }
+        item {
+            SectionTitle("Популярное", action = "Все блюда", onAction = { onCategory("Все") }, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(MenuRepository.products.take(4)) { food ->
+                    CompactProductCard(
+                        food = food,
+                        isFavorite = favorites.contains(food.id),
+                        onOpen = { onProduct(food) },
+                        onAdd = { onAdd(food) }
+                    )
+                }
+            }
+        }
+        item {
+            Surface(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = SurfaceColor,
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Info, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Демо-меню: цены и состав блюд пока условные.",
+                        color = TextSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromoBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF3A2119), Color(0xFF1C1716), Color(0xFF252528))))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("ПРЕДЛОЖЕНИЕ", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+            Text("Сеты роллов
+для хорошего вечера", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
+            Text("Скоро здесь будут акции Sushi_Time", color = TextSecondary, fontSize = 11.sp)
+            Surface(color = Accent, shape = RoundedCornerShape(12.dp)) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Смотреть меню", color = Background, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = Background, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Brush.radialGradient(listOf(Color(0xFFB85A2A), Color(0xFF30201C), Color(0xFF1A1717)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("🍱", fontSize = 64.sp)
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(
+    title: String,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = if (modifier == Modifier) 16.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        if (action != null && onAction != null) {
+            Text(
+                action + "  ›",
+                color = Accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable(onClick = onAction).padding(4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryTile(label: String, emoji: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(SurfaceColor)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(emoji, fontSize = 28.sp)
+        Text(label, color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun FoodArtwork(food: Food, modifier: Modifier = Modifier, large: Boolean = false) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF6B3521),
+                        Color(0xFF2B201D),
+                        Color(0xFF171719)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (large) 105.dp else 64.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0x66FF8C45), Color.Transparent)))
+        )
+        Text(food.emoji, fontSize = if (large) 62.sp else 37.sp)
+    }
+}
+
+@Composable
+private fun CompactProductCard(
+    food: Food,
+    isFavorite: Boolean,
+    onOpen: () -> Unit,
+    onAdd: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.width(176.dp),
+        color = SurfaceColor,
+        shape = RoundedCornerShape(17.dp)
+    ) {
+        Column {
+            Box {
+                FoodArtwork(food, Modifier.fillMaxWidth().height(112.dp), large = true)
+                IconButton(
+                    onClick = onOpen,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(34.dp)
+                ) {
+                    Icon(Icons.Filled.FavoriteBorder, contentDescription = "В избранное", tint = TextPrimary, modifier = Modifier.size(19.dp))
+                }
+            }
+            Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(food.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(food.description, color = TextMuted, fontSize = 11.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(food.price.toString() + " ₽", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    AddButton(onAdd)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddButton(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.size(34.dp).clickable(onClick = onClick),
+        color = Accent,
+        shape = RoundedCornerShape(11.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Add, contentDescription = "Добавить", tint = Background, modifier = Modifier.size(21.dp))
+        }
+    }
+}
+
+@Composable
+private fun CategoryPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clip(CircleShape).clickable(onClick = onClick),
+        shape = CircleShape,
+        color = if (selected) Accent else Elevated
+    ) {
+        Text(
+            label,
+            color = if (selected) Background else TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp)
+        )
+    }
+}
+
+@Composable
+private fun MenuScreen(
+    initialCategory: String,
+    favorites: List<String>,
+    cart: Map<String, Int>,
+    onCategory: (String) -> Unit,
+    onProduct: (Food) -> Unit,
+    onFavorite: (Food) -> Unit,
+    onAdd: (Food) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    val visibleProducts = MenuRepository.products.filter { food ->
+        val matchesCategory = category == "Все" || food.category == category
+        val matchesQuery = food.name.contains(query, ignoreCase = true) ||
+            food.description.contains(query, ignoreCase = true)
+        matchesCategory && matchesQuery
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Меню", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Filled.Tune, contentDescription = "Фильтры", tint = TextSecondary)
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            singleLine = true,
+            placeholder = { Text("Поиск блюд", color = TextMuted, fontSize = 13.sp) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = TextMuted) },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Accent,
+                unfocusedBorderColor = Stroke,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedContainerColor = SurfaceColor,
+                unfocusedContainerColor = SurfaceColor,
+                cursorColor = Accent
+            )
+        )
+        Spacer(Modifier.height(13.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(MenuRepository.categories) { item ->
+                CategoryPill(item, item == category) {
+                    category = item
+                    onCategory(item)
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(if (category == "Все") "Все блюда" else category, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(visibleProducts.size.toString() + " позиций", color = TextMuted, fontSize = 11.sp)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            items(visibleProducts, key = { it.id }) { food ->
+                ProductRow(
+                    food = food,
+                    isFavorite = favorites.contains(food.id),
+                    quantity = cart[food.id] ?: 0,
+                    onOpen = { onProduct(food) },
+                    onFavorite = { onFavorite(food) },
+                    onAdd = { onAdd(food) }
+                )
+            }
+            if (visibleProducts.isEmpty()) {
+                item {
+                    EmptyState(
+                        title = "Ничего не найдено",
+                        subtitle = "Попробуйте изменить запрос или выбрать другую категорию."
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductRow(
+    food: Food,
+    isFavorite: Boolean,
+    quantity: Int,
+    onOpen: () -> Unit,
+    onFavorite: () -> Unit,
+    onAdd: () -> Unit
+) {
+    Surface(color = SurfaceColor, shape = RoundedCornerShape(17.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FoodArtwork(food, Modifier.size(104.dp), large = true)
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(food.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(food.description, color = TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(food.weight + "  ·  " + food.pieces, color = TextSecondary, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(food.price.toString() + " ₽", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    if (quantity > 0) {
+                        Spacer(Modifier.width(5.dp))
+                        Text("×" + quantity, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                IconButton(onClick = onFavorite, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Избранное",
+                        tint = if (isFavorite) Accent else TextSecondary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                AddButton(onAdd)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductDetailsScreen(
+    food: Food,
+    quantity: Int,
+    isFavorite: Boolean,
+    onBack: () -> Unit,
+    onFavorite: () -> Unit,
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary)
+            }
+            Text("Блюдо", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onFavorite) {
+                Icon(
+                    if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = "В избранное",
+                    tint = if (isFavorite) Accent else TextPrimary
+                )
+            }
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        ) {
+            FoodArtwork(food, Modifier.fillMaxWidth().height(245.dp), large = true)
+            Spacer(Modifier.height(18.dp))
+            Text(food.name, color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(food.description, color = TextSecondary, fontSize = 14.sp)
+            Spacer(Modifier.height(15.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InfoPill(food.weight)
+                InfoPill(food.pieces)
+            }
+            Spacer(Modifier.height(24.dp))
+            Text("Состав", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(food.description + ". Подробный состав и сведения об аллергенах будут добавлены по данным ресторана.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+            Spacer(Modifier.height(18.dp))
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(15.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Info, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(9.dp))
+                    Text("Информация о блюде демонстрационная.", color = TextSecondary, fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        Surface(color = SurfaceColor) {
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                QuantityControl(quantity = maxOf(1, quantity), onMinus = onRemove, onPlus = onAdd)
+                Spacer(Modifier.weight(1f))
+                Text(food.price.toString() + " ₽", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(12.dp))
+                Button(
+                    onClick = onAdd,
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Text("В корзину", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoPill(text: String) {
+    Surface(color = Elevated, shape = RoundedCornerShape(12.dp)) {
+        Text(text, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+    }
+}
+
+@Composable
+private fun QuantityControl(quantity: Int, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Surface(color = Elevated, shape = RoundedCornerShape(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onMinus, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Filled.Remove, contentDescription = "Уменьшить", tint = TextPrimary)
+            }
+            Text(quantity.toString(), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onPlus, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Filled.Add, contentDescription = "Увеличить", tint = Accent)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartScreen(
+    items: List<Pair<Food, Int>>,
+    total: Int,
+    onBackToMenu: () -> Unit,
+    onCheckout: () -> Unit,
+    onAdd: (Food) -> Unit,
+    onRemove: (Food) -> Unit,
+    onDelete: (Food) -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Корзина")
+        if (items.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    title = "Корзина пока пуста",
+                    subtitle = "Добавьте любимые блюда из меню, и они появятся здесь.",
+                    action = "Перейти в меню",
+                    onAction = onBackToMenu
+                )
+            }
+        } else {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                items.forEach { (food, quantity) ->
+                    Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FoodArtwork(food, Modifier.size(76.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(food.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(food.price.toString() + " ₽ за шт.", color = TextMuted, fontSize = 11.sp)
+                                Text((food.price * quantity).toString() + " ₽", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(onClick = { onDelete(food) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить", tint = TextMuted, modifier = Modifier.size(18.dp))
+                                }
+                                QuantityControl(quantity, onMinus = { onRemove(food) }, onPlus = { onAdd(food) })
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = "",
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = false,
+                    placeholder = { Text("Промокоды подключим на следующем этапе", fontSize = 12.sp, color = TextMuted) },
+                    leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null, tint = TextMuted) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        disabledBorderColor = Stroke,
+                        disabledTextColor = TextSecondary,
+                        disabledContainerColor = SurfaceColor
+                    )
+                )
+                Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SummaryRow("Товары", total.toString() + " ₽")
+                        SummaryRow("Доставка", "Рассчитается при оформлении")
+                        Divider(color = Stroke)
+                        SummaryRow("Итого", total.toString() + " ₽", emphasize = true)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Surface(color = Background) {
+                Button(
+                    onClick = onCheckout,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Text("Оформить заказ  ·  " + total + " ₽", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, emphasize: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = if (emphasize) TextPrimary else TextSecondary, fontSize = if (emphasize) 15.sp else 12.sp, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal)
+        Spacer(Modifier.weight(1f))
+        Text(value, color = if (emphasize) Accent else TextPrimary, fontSize = if (emphasize) 16.sp else 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun CheckoutScreen(total: Int, onBack: () -> Unit, onInfo: () -> Unit) {
+    var address by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var comment by remember { mutableStateOf("") }
+    var pickup by remember { mutableStateOf(false) }
+    var showNotice by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary) }
+            Text("Оформление заказа", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoryPill("Доставка", !pickup) { pickup = false }
+                CategoryPill("Самовывоз", pickup) { pickup = true }
+            }
+            if (!pickup) {
+                CheckoutField("Адрес доставки", address, { address = it }, "Город, улица, дом")
+            }
+            CheckoutField("Телефон", phone, { phone = it }, "+7 ___ ___-__-__")
+            CheckoutField("Комментарий курьеру", comment, { comment = it }, "Подъезд, этаж, домофон…")
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(15.dp)) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.AccessTime, contentDescription = null, tint = Accent)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Время доставки", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+                    Text("Доступные интервалы появятся после подключения расписания ресторана.", color = TextMuted, fontSize = 12.sp)
+                }
+            }
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(15.dp)) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Оплата", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text("Способы оплаты пока не подключены. На этом этапе заказ не отправляется.", color = TextMuted, fontSize = 12.sp)
+                }
+            }
+            SummaryRow("Итого по корзине", total.toString() + " ₽", emphasize = true)
+            Spacer(Modifier.height(12.dp))
+        }
+        Surface(color = Background) {
+            Button(
+                onClick = { showNotice = true },
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                shape = RoundedCornerShape(15.dp)
+            ) {
+                Text("Продолжить", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    if (showNotice) {
+        AlertDialog(
+            onDismissRequest = { showNotice = false },
+            containerColor = Elevated,
+            title = { Text("Оформление пока в разработке", color = TextPrimary) },
+            text = { Text("Для приёма заказов нужно подключить реальные адреса доставки, расписание, способы оплаты и сервер Sushi_Time. Сейчас приложение работает в демонстрационном режиме.", color = TextSecondary) },
+            confirmButton = {
+                Button(onClick = { showNotice = false; onInfo() }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                    Text("Понятно", color = Background)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CheckoutField(label: String, value: String, onValueChange: (String) -> Unit, placeholder: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(placeholder, color = TextMuted, fontSize = 12.sp) },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Accent,
+                unfocusedBorderColor = Stroke,
+                focusedTextColor = TextPrimary,
+                unfocusedTextColor = TextPrimary,
+                focusedContainerColor = SurfaceColor,
+                unfocusedContainerColor = SurfaceColor,
+                cursorColor = Accent
+            )
+        )
+    }
+}
+
+@Composable
+private fun OrdersScreen() {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Мои заказы")
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            EmptyState(
+                title = "Заказов пока нет",
+                subtitle = "Когда вы оформите первый заказ, здесь появится его статус и история."
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen() {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+    ) {
+        ScreenHeader("Профиль", horizontalPadding = 0.dp)
+        Spacer(Modifier.height(8.dp))
+        Surface(color = SurfaceColor, shape = RoundedCornerShape(18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(Elevated),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Person, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(30.dp))
+                }
+                Spacer(Modifier.width(13.dp))
+                Column {
+                    Text("Гость Sushi_Time", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Войдите, чтобы сохранять заказы", color = TextMuted, fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        listOf(
+            "Мои адреса" to Icons.Filled.LocationOn,
+            "Избранные блюда" to Icons.Filled.FavoriteBorder,
+            "История заказов" to Icons.Filled.ReceiptLong,
+            "Уведомления" to Icons.Filled.NotificationsNone,
+            "О приложении" to Icons.Filled.Info
+        ).forEach { item ->
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(14.dp), modifier = Modifier.padding(bottom = 9.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { }.padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(item.second, contentDescription = null, tint = Accent)
+                    Spacer(Modifier.width(12.dp))
+                    Text(item.first, color = TextPrimary, fontSize = 13.sp)
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextMuted)
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Sushi_Time  ·  версия 0.1.0", color = TextMuted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+@Composable
+private fun ScreenHeader(title: String, horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp) {
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = horizontalPadding, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun EmptyState(
+    title: String,
+    subtitle: String,
+    action: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            Modifier.size(76.dp).clip(CircleShape).background(Elevated),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = Accent, modifier = Modifier.size(32.dp))
+        }
+        Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 4)
+        if (action != null && onAction != null) {
+            Button(
+                onClick = onAction,
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Text(action, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+    }
+}
