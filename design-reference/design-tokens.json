@@ -2,76 +2,107 @@
   "brand": {
     "name": "Sushi_Time",
     "platform": "Android",
-    "direction": "Premium Dark",
-    "status": "visual-concepts"
+    "direction": "Premium Delivery",
+    "brandMarkSource": "design-reference/brand/logo-mark.svg",
+    "appIconSource": "design-reference/brand/app-icon.svg",
+    "status": "selected-design"
   },
   "colors": {
     "background": "#0D0D0F",
-    "surface": "#1F1F22",
+    "surface": "#1B1B1F",
     "surfaceElevated": "#2A2A2E",
     "accent": "#FF6A2A",
     "accentPressed": "#E9571C",
     "accentSoft": "#FEE9D6",
-    "textPrimary": "#F8F8F8",
-    "textSecondary": "#B8B8BE",
+    "textPrimary": "#F5F5F5",
+    "textSecondary": "#B9B9BE",
     "textMuted": "#85858D",
-    "divider": "#38383E",
-    "success": "#70C58A",
-    "warning": "#F4B85B",
-    "error": "#F16F63"
+    "divider": "#3B3B40",
+    "success": "#22C55E",
+    "error": "#EF4444",
+    "info": "#3B82F6",
+    "warning": "#F59E0B"
   },
   "typography": {
     "display": {
       "family": "Manrope",
-      "weights": [600, 700, 800]
+      "weights": [600, 700, 800],
+      "use": ["brand", "screen titles", "section headings"]
     },
     "ui": {
       "family": "Inter",
-      "weights": [400, 500, 600, 700]
+      "weights": [400, 500, 600, 700],
+      "use": ["body", "buttons", "navigation", "prices", "forms"]
     },
-    "note": "Use Manrope for brand/display headings and Inter for controls, product descriptions, prices, and body copy."
+    "scaleSp": {
+      "caption": 11,
+      "label": 12,
+      "bodySmall": 13,
+      "body": 14,
+      "bodyLarge": 16,
+      "titleSmall": 18,
+      "title": 22,
+      "titleLarge": 28,
+      "display": 32
+    }
   },
   "shape": {
     "screenCornerDp": 28,
     "cardCornerDp": 18,
+    "cardSmallCornerDp": 14,
     "buttonCornerDp": 16,
     "chipCornerDp": 999,
+    "inputCornerDp": 14,
     "iconStrokeDp": 1.8
   },
   "spacingDp": [4, 8, 12, 16, 20, 24, 32],
+  "layout": {
+    "screenHorizontalPaddingDp": 16,
+    "sectionSpacingDp": 24,
+    "cardPaddingDp": 14,
+    "listItemSpacingDp": 12,
+    "minimumTouchTargetDp": 48,
+    "bottomNavigationHeightDp": 72
+  },
   "navigation": [
-    { "id": "home", "label": "Главная" },
-    { "id": "menu", "label": "Меню" },
-    { "id": "cart", "label": "Корзина" },
-    { "id": "orders", "label": "Заказы" },
-    { "id": "profile", "label": "Профиль" }
+    { "id": "home", "label": "Главная", "icon": "home" },
+    { "id": "menu", "label": "Меню", "icon": "grid" },
+    { "id": "cart", "label": "Корзина", "icon": "shopping-cart", "badge": "item-count" },
+    { "id": "orders", "label": "Заказы", "icon": "clipboard-list" },
+    { "id": "profile", "label": "Профиль", "icon": "user-round" }
   ],
   "components": {
-    "primaryButton": "Accent fill with high-contrast light label",
-    "secondaryButton": "Surface fill with subtle border",
-    "productCard": "Food photo first, clear title, short composition, price, add action",
-    "categoryChip": "Compact pill; selected state uses accent fill",
-    "cartBadge": "Small accent counter on the cart icon",
-    "bottomNavigation": "Persistent five-item bar; active destination uses accent"
+    "primaryButton": "Accent fill #FF6A2A; high-contrast #0D0D0F label; 52dp minimum height; 16dp radius",
+    "secondaryButton": "Surface fill; 1dp divider border; light label",
+    "productCard": "Photo first; name; concise composition; weight/count; price; favorite and add actions",
+    "categoryChip": "Pill; selected #FF6A2A, unselected #2A2A2E",
+    "cartBadge": "Accent counter attached to cart icon",
+    "bottomNavigation": "Persistent five destinations; active item accent; inactive item muted",
+    "formField": "Surface #1B1B1F with 1dp #3B3B40 border and 14dp radius",
+    "statusStep": "Vertical stepper with distinct completed, current, and upcoming states"
   },
   "imagery": {
-    "style": "Premium food photography, dark studio background, warm side light, natural food textures",
+    "style": "Premium food photography, dark studio background, warm side lighting, realistic ingredient texture",
     "preferredRatios": {
       "hero": "16:9",
       "productCard": "4:3",
-      "category": "1:1"
+      "category": "1:1",
+      "productDetail": "4:3"
     },
-    "avoid": [
-      "stock-photo watermarks",
-      "inconsistent lighting between dishes",
-      "overly busy backgrounds",
-      "fake product names or prices in production"
-    ]
+    "treatment": "Avoid excessive filters; keep true food color and consistent light direction",
+    "avoid": ["watermarks", "mismatched lighting", "busy props", "text baked into food images"]
+  },
+  "motion": {
+    "screenTransitionMs": 220,
+    "pressFeedbackMs": 100,
+    "cartAdd": "Subtle scale and badge update; do not block browsing",
+    "loading": "Shimmer on cards; preserve layout dimensions"
   },
   "android": {
-    "designApproach": "Native Android UI with reusable design tokens and accessible touch targets",
-    "minimumTouchTargetDp": 48,
+    "designApproach": "Native Android UI with reusable Compose components and centralized tokens",
     "statusBar": "Dark background with light system icons",
-    "navigationBar": "Dark background with light system navigation"
+    "navigationBar": "Dark background with light system navigation",
+    "edgeToEdge": true,
+    "scrollBehavior": "Keep bottom navigation stable; allow content to scroll behind safe insets where appropriate"
   }
 }
