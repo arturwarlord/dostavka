@@ -1,17 +1,33 @@
 # Sushi_Time
 
-Android-приложение доставки суши, роллов, пиццы и других блюд.
+Нативное Android-приложение доставки суши, роллов, пиццы и других блюд.
 
 ## Дизайн
 Утверждена комбинация **C — Premium Delivery** (структура экранов и пользовательский путь) + **B — Premium Brand** (фирменный знак и палитра).
 
-- [Папка дизайн-референсов](design-reference/README.md)
+- [Дизайн-референсы](design-reference/README.md)
 - [Финальная дизайн-система](design-reference/design-system.md)
-- [Детальная спецификация экранов Android](design-reference/screen-specs.md)
+- [Спецификация экранов](design-reference/screen-specs.md)
 - [Редактируемый SVG storyboard](design-reference/screens/android-screens.svg)
-- [Design tokens JSON](design-reference/design-tokens.json)
-- [Реестр исходников](design-reference/asset-manifest.md)
-- [Источники шрифтов](design-reference/font-sources.md)
 
-## Технологический статус
-Пока подготовлены дизайн-материалы и исходники визуальной системы. Реализация Android-приложения ещё не начата. Демонстрационные цены, адреса и способы оплаты из макетов не являются условиями компании.
+## Android-приложение
+- Kotlin + Jetpack Compose.
+- Min SDK 26, compile SDK 37, target SDK 36.
+- Версия прототипа: 0.1.0.
+- Нижняя навигация: Главная / Меню / Корзина / Заказы / Профиль.
+- Работают демонстрационные каталог, поиск/категории, карточка блюда, избранное и локальная корзина.
+- Backend, авторизация, реальные адреса, заказы и оплата пока не подключены.
+
+## Сборка
+Откройте проект в Android Studio или выполните:
+
+```bash
+./gradlew assembleDebug
+```
+
+APK: `app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions собирает APK на push в `main` и `feature/**`, а также по ручному запуску. Debug APK публикуется как workflow artifact.
+
+## Важно
+Каталог и цены демонстрационные. Не использовать приложение для приёма реальных заказов до подключения backend и утверждения правил Sushi_Time.
