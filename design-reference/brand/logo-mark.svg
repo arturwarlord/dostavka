@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Sushi_Time brand mark</title>
+  <desc id="desc">Stylized salmon sushi roll with two chopsticks on a dark background.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#252529"/>
+      <stop offset="1" stop-color="#0D0D0F"/>
+    </linearGradient>
+    <linearGradient id="salmon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF9A58"/>
+      <stop offset="1" stop-color="#FF5D24"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="54" fill="url(#bg)"/>
+  <g transform="rotate(-24 128 128)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M91 54 L181 17" fill="none" stroke="#F8F8F8" stroke-width="8"/>
+    <path d="M108 69 L198 32" fill="none" stroke="#FF6A2A" stroke-width="8"/>
+    <ellipse cx="116" cy="151" rx="78" ry="53" fill="#F6F0E7"/>
+    <ellipse cx="116" cy="144" rx="73" ry="47" fill="url(#salmon)"/>
+    <path d="M54 139 C78 118 104 114 132 122 C153 128 171 139 183 154" fill="none" stroke="#FFE2CF" stroke-width="10"/>
+    <path d="M48 158 C79 139 111 136 145 147 C162 152 176 161 184 171" fill="none" stroke="#E94F1C" stroke-width="5" opacity=".85"/>
+    <ellipse cx="116" cy="144" rx="73" ry="47" fill="none" stroke="#FFF0E6" stroke-width="6"/>
+    <path d="M100 111 C108 104 122 102 133 108 C141 113 143 126 137 135 C128 147 108 146 100 135 C95 128 94 118 100 111Z" fill="#F8F8F8"/>
+    <path d="M109 113 C119 108 129 112 132 120 C135 128 129 135 120 137" fill="none" stroke="#70C58A" stroke-width="7"/>
+    <circle cx="87" cy="127" r="4" fill="#2A2A2E"/>
+    <circle cx="150" cy="139" r="4" fill="#2A2A2E"/>
+    <circle cx="92" cy="175" r="3.5" fill="#2A2A2E"/>
+    <circle cx="145" cy="176" r="3.5" fill="#2A2A2E"/>
+  </g>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="53" fill="none" stroke="#FF6A2A" stroke-opacity=".65" stroke-width="3"/>
+</svg>
