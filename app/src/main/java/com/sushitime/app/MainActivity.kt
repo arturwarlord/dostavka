@@ -69,12 +69,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,8 +129,37 @@ private fun SushiTimeApp() {
     var selectedProduct by remember { mutableStateOf<Food?>(null) }
     var showCheckout by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Все") }
-    val cart = remember { mutableStateMapOf<String, Int>() }
-    val favorites = remember { mutableStateListOf<String>() }
+    val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("sushi_time_local_v1", android.content.Context.MODE_PRIVATE)
+    }
+    val cart = remember {
+        mutableStateMapOf<String, Int>().apply {
+            preferences.getString("cart_items", "").orEmpty()
+                .split(";")
+                .filter { it.isNotBlank() }
+                .forEach { entry ->
+                    val parts = entry.split("=")
+                    val quantity = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    if (parts.size == 2 && quantity > 0) put(parts[0], quantity)
+                }
+        }
+    }
+    val favorites = remember {
+        mutableStateListOf<String>().apply {
+            addAll(preferences.getString("favorite_items", "").orEmpty()
+                .split(",")
+                .filter { it.isNotBlank() })
+        }
+    }
+
+    LaunchedEffect(cart.toMap()) {
+        val serialized = cart.entries.joinToString(";") { "${it.key}=${it.value}" }
+        preferences.edit().putString("cart_items", serialized).apply()
+    }
+    LaunchedEffect(favorites.toList()) {
+        preferences.edit().putString("favorite_items", favorites.joinToString(",")).apply()
+    }
 
     val cartCount = cart.values.sum()
     val cartItems = MenuRepository.products.mapNotNull { food ->
