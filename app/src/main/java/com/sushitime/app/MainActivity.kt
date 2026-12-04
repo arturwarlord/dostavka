@@ -35,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
@@ -88,6 +90,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -639,7 +642,13 @@ private fun HomePromoSlider(
             delay(5_000L)
             if (!pagerState.isScrollInProgress) {
                 val nextPage = (pagerState.currentPage + 1) % homePromoSlides.size
-                pagerState.animateScrollToPage(nextPage)
+                pagerState.animateScrollToPage(
+                    page = nextPage,
+                    animationSpec = tween(
+                        durationMillis = 760,
+                        easing = FastOutSlowInEasing
+                    )
+                )
             }
         }
     }
@@ -657,8 +666,18 @@ private fun HomePromoSlider(
             pageSpacing = 10.dp
         ) { page ->
             val slide = homePromoSlides[page]
+            val pageOffset = kotlin.math.abs(
+                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+            ).coerceIn(0f, 1f)
+            val pageProgress = 1f - pageOffset
             HomePromoSlideCard(
                 slide = slide,
+                modifier = Modifier.graphicsLayer {
+                    alpha = pageProgress
+                    val scale = 0.965f + (0.035f * pageProgress)
+                    scaleX = scale
+                    scaleY = scale
+                },
                 onClick = { onCategory(slide.category) }
             )
         }
@@ -685,10 +704,11 @@ private fun HomePromoSlider(
 @Composable
 private fun HomePromoSlideCard(
     slide: HomePromoSlide,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
