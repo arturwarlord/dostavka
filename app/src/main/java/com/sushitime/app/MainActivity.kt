@@ -275,7 +275,11 @@ private fun SushiTimeApp() {
                             if (favorites.contains(food.id)) favorites.remove(food.id)
                             else favorites.add(food.id)
                         },
-                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 }
+                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 },
+                        onRemove = { food ->
+                            val count = cart[food.id] ?: 0
+                            if (count <= 1) cart.remove(food.id) else cart[food.id] = count - 1
+                        }
                     )
                     showAuthFlow -> AuthFlowScreen(
                         onBack = { showAuthFlow = false },
@@ -1196,7 +1200,8 @@ private fun FavoritesScreen(
     onBrowseMenu: () -> Unit,
     onProduct: (Food) -> Unit,
     onFavorite: (Food) -> Unit,
-    onAdd: (Food) -> Unit
+    onAdd: (Food) -> Unit,
+    onRemove: (Food) -> Unit
 ) {
     val favoriteProducts = MenuRepository.products.filter { favorites.contains(it.id) }
 
@@ -1241,7 +1246,8 @@ private fun FavoritesScreen(
                         quantity = cart[food.id] ?: 0,
                         onOpen = { onProduct(food) },
                         onFavorite = { onFavorite(food) },
-                        onAdd = { onAdd(food) }
+                        onAdd = { onAdd(food) },
+                        onRemove = { onRemove(food) }
                     )
                 }
             }
