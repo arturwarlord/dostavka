@@ -348,7 +348,11 @@ private fun SushiTimeApp() {
                             if (favorites.contains(food.id)) favorites.remove(food.id)
                             else favorites.add(food.id)
                         },
-                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 }
+                        onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 },
+                        onRemove = { food ->
+                            val count = cart[food.id] ?: 0
+                            if (count <= 1) cart.remove(food.id) else cart[food.id] = count - 1
+                        }
                     )
                     selectedTab == AppTab.Cart -> CartScreen(
                         items = cartItems,
@@ -1028,7 +1032,8 @@ private fun MenuScreen(
     onCategory: (String) -> Unit,
     onProduct: (Food) -> Unit,
     onFavorite: (Food) -> Unit,
-    onAdd: (Food) -> Unit
+    onAdd: (Food) -> Unit,
+    onRemove: (Food) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
@@ -1123,7 +1128,8 @@ private fun MenuScreen(
                     quantity = cart[food.id] ?: 0,
                     onOpen = { onProduct(food) },
                     onFavorite = { onFavorite(food) },
-                    onAdd = { onAdd(food) }
+                    onAdd = { onAdd(food) },
+                    onRemove = { onRemove(food) }
                 )
             }
             if (visibleProducts.isEmpty()) {
@@ -1250,7 +1256,8 @@ private fun ProductRow(
     quantity: Int,
     onOpen: () -> Unit,
     onFavorite: () -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -1267,15 +1274,17 @@ private fun ProductRow(
                 Text(food.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(food.description, color = TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(food.weight + "  ·  " + food.pieces, color = TextSecondary, fontSize = 10.sp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(food.price.toString() + " ₽", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    if (quantity > 0) {
-                        Spacer(Modifier.width(5.dp))
-                        Text("×" + quantity, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
+                Text(
+                    food.price.toString() + " ₽",
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
                 IconButton(onClick = onFavorite, modifier = Modifier.size(40.dp)) {
                     Icon(
                         if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -1284,7 +1293,15 @@ private fun ProductRow(
                         modifier = Modifier.size(19.dp)
                     )
                 }
-                AddButton(onAdd)
+                if (quantity > 0) {
+                    CompactQuantityControl(
+                        quantity = quantity,
+                        onMinus = onRemove,
+                        onPlus = onAdd
+                    )
+                } else {
+                    AddButton(onAdd)
+                }
             }
         }
     }
