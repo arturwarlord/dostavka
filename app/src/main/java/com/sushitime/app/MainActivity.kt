@@ -296,6 +296,7 @@ private fun SushiTimeApp() {
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
                         cartCount = cartCount,
+                        cart = cart,
                         favorites = favorites,
                         onFavorite = { food ->
                             if (favorites.contains(food.id)) favorites.remove(food.id)
@@ -307,6 +308,10 @@ private fun SushiTimeApp() {
                         },
                         onProduct = { selectedProduct = it },
                         onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 },
+                        onRemove = { food ->
+                            val count = cart[food.id] ?: 0
+                            if (count <= 1) cart.remove(food.id) else cart[food.id] = count - 1
+                        },
                         onNotifications = { selectedTab = AppTab.Orders }
                     )
                     selectedTab == AppTab.Menu -> MenuScreen(
@@ -445,11 +450,13 @@ private fun BrandHeader(onNotifications: () -> Unit) {
 @Composable
 private fun HomeScreen(
     cartCount: Int,
+    cart: Map<String, Int>,
     favorites: List<String>,
     onFavorite: (Food) -> Unit,
     onCategory: (String) -> Unit,
     onProduct: (Food) -> Unit,
     onAdd: (Food) -> Unit,
+    onRemove: (Food) -> Unit,
     onNotifications: () -> Unit
 ) {
     LazyColumn(
@@ -509,13 +516,15 @@ private fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(MenuRepository.products.take(4)) { food ->
+                items(MenuRepository.products.take(4), key = { it.id }) { food ->
                     CompactProductCard(
                         food = food,
                         isFavorite = favorites.contains(food.id),
+                        quantity = cart[food.id] ?: 0,
                         onOpen = { onProduct(food) },
                         onFavorite = { onFavorite(food) },
-                        onAdd = { onAdd(food) }
+                        onAdd = { onAdd(food) },
+                        onRemove = { onRemove(food) }
                     )
                 }
             }
@@ -666,9 +675,11 @@ private fun FoodArtwork(food: Food, modifier: Modifier = Modifier, large: Boolea
 private fun CompactProductCard(
     food: Food,
     isFavorite: Boolean,
+    quantity: Int,
     onOpen: () -> Unit,
     onFavorite: () -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
 ) {
     Surface(
         modifier = Modifier.width(176.dp).clickable(onClick = onOpen),
@@ -696,7 +707,15 @@ private fun CompactProductCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(food.price.toString() + " ₽", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    AddButton(onAdd)
+                    if (quantity > 0) {
+                        CompactQuantityControl(
+                            quantity = quantity,
+                            onMinus = onRemove,
+                            onPlus = onAdd
+                        )
+                    } else {
+                        AddButton(onAdd)
+                    }
                 }
             }
         }
@@ -712,6 +731,44 @@ private fun AddButton(onClick: () -> Unit) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Add, contentDescription = "Добавить", tint = Background, modifier = Modifier.size(21.dp))
+        }
+    }
+}
+
+@Composable
+private fun CompactQuantityControl(
+    quantity: Int,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    Surface(color = Elevated, shape = RoundedCornerShape(11.dp)) {
+        Row(
+            modifier = Modifier.height(34.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onMinus, modifier = Modifier.size(29.dp)) {
+                Icon(
+                    Icons.Filled.Remove,
+                    contentDescription = "Уменьшить количество",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Text(
+                text = quantity.toString(),
+                color = TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.widthIn(min = 14.dp)
+            )
+            IconButton(onClick = onPlus, modifier = Modifier.size(29.dp)) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = "Увеличить количество",
+                    tint = Accent,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
     }
 }
@@ -1402,9 +1459,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.3.0",
+            subtitle = "Sushi_Time · версия 0.3.1",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.3.0 — тестовый Android-прототип. Профиль и проверка кода работают в локальном демонстрационном режиме. SMS, настоящие аккаунты и приём заказов не подключены.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.3.1 — тестовый Android-прототип. На главной добавлено управление количеством блюд в корзине. Профиль и проверка кода работают в локальном демонстрационном режиме; SMS, настоящие аккаунты и приём заказов не подключены.") }
         )
 
         Spacer(Modifier.height(14.dp))
