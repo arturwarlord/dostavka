@@ -1054,7 +1054,7 @@ private fun MenuScreen(
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { showSortDialog = true }) {
-                Icon(Icons.Filled.Tune, contentDescription = "Сортировка", tint = Accent)
+                Icon(Icons.Filled.Tune, contentDescription = "Фильтры и сортировка", tint = Accent)
             }
         }
         OutlinedTextField(
@@ -1095,23 +1095,20 @@ private fun MenuScreen(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Row(
+        Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column {
-                Text(if (category == "Все") "Все блюда" else category, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(visibleProducts.size.toString() + " позиций", color = TextMuted, fontSize = 11.sp)
-            }
-            Spacer(Modifier.weight(1f))
             Text(
-                sortOrder.label + "  ↓",
-                color = Accent,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .clickable { showSortDialog = true }
-                    .padding(8.dp)
+                if (category == "Все") "Все блюда" else category,
+                color = TextPrimary,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                visibleProducts.size.toString() + " позиций",
+                color = TextMuted,
+                fontSize = 11.sp
             )
         }
         LazyColumn(
@@ -2158,9 +2155,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.4.0",
+            subtitle = "Sushi_Time · версия 0.4.2",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.4.0 — расширенная локальная корзина и форма оформления. Комментарий к заказу сохраняется на устройстве; адрес, контактные данные и выбор оплаты проверяются в демонстрационной форме. Реальная отправка заказа и оплата пока не подключены.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.4.2 — обновлён экран меню: сортировка доступна через верхнюю кнопку фильтров без дублирующего элемента над списком блюд. Также доступны локальная корзина, оформление и плавный промо-слайдер. Реальная отправка заказа и оплата пока не подключены.") }
         )
 
         Spacer(Modifier.height(14.dp))
