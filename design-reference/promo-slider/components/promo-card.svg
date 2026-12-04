@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3A2119"/>
+      <stop offset=".52" stop-color="#1B1B1F"/>
+      <stop offset="1" stop-color="#0D0D0F"/>
+    </linearGradient>
+    <linearGradient id="textFade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0D0D0F" stop-opacity=".96"/>
+      <stop offset=".52" stop-color="#0D0D0F" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#0D0D0F" stop-opacity=".08"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".82" cy=".2" r=".7">
+      <stop offset="0" stop-color="#FF6A2A" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#FF6A2A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="12" y="12" width="936" height="516" rx="60" fill="url(#surface)" stroke="#4A3A35" stroke-width="2"/>
+  <rect x="12" y="12" width="936" height="516" rx="60" fill="url(#glow)"/>
+  <rect x="12" y="12" width="936" height="516" rx="60" fill="url(#textFade)"/>
+  <g font-family="Inter, Arial, sans-serif">
+    <text x="78" y="116" fill="#FF6A2A" font-size="24" font-weight="700" letter-spacing="4">ХИТЫ ВЕЧЕРА</text>
+    <text x="78" y="205" fill="#F5F5F5" font-size="54" font-weight="800">Сеты для</text>
+    <text x="78" y="270" fill="#F5F5F5" font-size="54" font-weight="800">хорошего вечера</text>
+    <text x="78" y="326" fill="#D0CDD0" font-size="24">Любимые сочетания в одном заказе</text>
+    <rect x="78" y="375" width="244" height="66" rx="20" fill="#FF6A2A"/>
+    <text x="110" y="417" fill="#0D0D0F" font-size="24" font-weight="700">Смотреть сеты  ›</text>
+    <g transform="translate(688 180)" fill="none" stroke="#F5F5F5" stroke-opacity=".46" stroke-width="5">
+      <path d="M0 95c22-54 67-83 128-89 42-4 78 7 110 33"/>
+      <path d="M20 154c42 25 99 30 157 12 41-13 70-35 91-67"/>
+      <circle cx="142" cy="96" r="52" stroke="#FF6A2A" stroke-opacity=".7"/>
+    </g>
+    <text x="78" y="486" fill="#B9B9BE" font-size="16">REFERENCE ONLY · TEXT AND CTA ARE NATIVE APP ELEMENTS</text>
+  </g>
+</svg>
