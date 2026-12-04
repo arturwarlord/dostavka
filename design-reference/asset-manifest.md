@@ -11,10 +11,14 @@
 | Screen storyboard | `screens/android-screens.svg` | Редактируемый векторный набор экранов |
 | Design system spec | `design-system.md` | Правила применения визуального языка |
 | Screen specs | `screen-specs.md` | Состав и состояния экранов |
+| Promo slider spec | `promo-slider/slider-spec.md` | Геометрия, жесты, автопрокрутка и навигация слайдера |
+| Promo slider copy | `promo-slider/banner-copy.md` | Тексты четырёх карточек без неподтверждённых скидок |
+| Promo card component | `promo-slider/components/promo-card.svg` | Редактируемый SVG-референс карточки |
+| Promo slide image | `promo-slider/banners/slide_01_sets_evening.webp` | Широкий визуал для карточки сетов |
 
 ## Generated visual references
-В чате созданы две подробные растровые дизайн-доски с экранными макетами. Они доступны в архиве `Sushi_Time_design_concepts.zip` и отдельными файлами в переписке.
-Текущий подключённый GitHub-инструмент сохраняет текстовые UTF-8 файлы и SVG, но не принимает бинарные файлы как исходные вложения; поэтому не заявляем, что JPG/PNG и TTF уже находятся в GitHub.
+В чате созданы подробные растровые дизайн-доски с экранными макетами. Они доступны в архиве `Sushi_Time_design_concepts.zip` и отдельными файлами в переписке.
+Для промо-слайдера новый широкий WebP-баннер закоммичен в GitHub и дублируется в Android drawable resources. Остальные слайды повторно используют существующие локальные фотографии блюд; исходники повторно не дублируются.
 
 ## Food photo assets
 Векторно/растровая демонстрационная подборка WebP находится в `food-photos/` и используется Android-прототипом из `app/src/main/res/drawable-nodpi/`:
