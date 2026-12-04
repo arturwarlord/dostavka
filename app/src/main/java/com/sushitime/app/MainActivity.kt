@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -100,6 +101,10 @@ import com.sushitime.app.data.AuthValidation
 import com.sushitime.app.data.Food
 import com.sushitime.app.data.MenuRepository
 import com.sushitime.app.data.MenuSortOrder
+import com.sushitime.app.data.FulfillmentMethod
+import com.sushitime.app.data.OrderDraft
+import com.sushitime.app.data.OrderDraftValidation
+import com.sushitime.app.data.PaymentPreference
 
 private val Background = Color(0xFF0D0D0F)
 private val SurfaceColor = Color(0xFF1B1B1F)
@@ -150,6 +155,17 @@ private fun SushiTimeApp() {
         mutableStateOf(preferences.getString("demo_profile_name", "").orEmpty())
     }
     var sessionPhone by remember { mutableStateOf("") }
+    var orderDraft by remember {
+        mutableStateOf(
+            OrderDraft(
+                orderComment = preferences.getString("order_comment", "").orEmpty()
+            )
+        )
+    }
+    val onOrderDraftChange: (OrderDraft) -> Unit = { updated ->
+        orderDraft = updated
+        preferences.edit().putString("order_comment", updated.orderComment).apply()
+    }
 
     val cart = remember {
         mutableStateMapOf<String, Int>().apply {
@@ -293,9 +309,11 @@ private fun SushiTimeApp() {
                         }
                     )
                     showCheckout -> CheckoutScreen(
+                        items = cartItems,
                         total = cartTotal,
-                        onBack = { showCheckout = false },
-                        onInfo = { selectedTab = AppTab.Orders; showCheckout = false }
+                        draft = orderDraft,
+                        onDraftChange = onOrderDraftChange,
+                        onBack = { showCheckout = false }
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
                         cartCount = cartCount,
@@ -332,14 +350,27 @@ private fun SushiTimeApp() {
                     selectedTab == AppTab.Cart -> CartScreen(
                         items = cartItems,
                         total = cartTotal,
+                        draft = orderDraft,
+                        onDraftChange = onOrderDraftChange,
                         onBackToMenu = { selectedTab = AppTab.Menu },
-                        onCheckout = { showCheckout = true },
+                        onCheckout = {
+                            orderDraft = orderDraft.copy(
+                                customerName = orderDraft.customerName.ifBlank { profileName },
+                                phone = orderDraft.phone.ifBlank { sessionPhone }
+                            )
+                            showCheckout = true
+                        },
                         onAdd = { food -> cart[food.id] = (cart[food.id] ?: 0) + 1 },
                         onRemove = { food ->
                             val count = cart[food.id] ?: 0
                             if (count <= 1) cart.remove(food.id) else cart[food.id] = count - 1
                         },
-                        onDelete = { food -> cart.remove(food.id) }
+                        onDelete = { food -> cart.remove(food.id) },
+                        onClear = {
+                            cart.clear()
+                            orderDraft = OrderDraft()
+                            preferences.edit().remove("order_comment").apply()
+                        }
                     )
                     selectedTab == AppTab.Orders -> OrdersScreen()
                     selectedTab == AppTab.Profile -> ProfileScreen(
@@ -1345,14 +1376,46 @@ private fun QuantityControl(quantity: Int, onMinus: () -> Unit, onPlus: () -> Un
 private fun CartScreen(
     items: List<Pair<Food, Int>>,
     total: Int,
+    draft: OrderDraft,
+    onDraftChange: (OrderDraft) -> Unit,
     onBackToMenu: () -> Unit,
     onCheckout: () -> Unit,
     onAdd: (Food) -> Unit,
     onRemove: (Food) -> Unit,
-    onDelete: (Food) -> Unit
+    onDelete: (Food) -> Unit,
+    onClear: () -> Unit
 ) {
+    var showClearDialog by remember { mutableStateOf(false) }
+    val itemCount = items.sumOf { it.second }
+
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Корзина")
+        Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding()
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Корзина", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (itemCount == 0) "Пока нет выбранных блюд"
+                    else "$itemCount поз. · ${items.size} наимен.",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+            if (items.isNotEmpty()) {
+                Text(
+                    "Очистить",
+                    color = Color(0xFFE78378),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                        .clickable { showClearDialog = true }
+                        .padding(horizontal = 8.dp, vertical = 9.dp)
+                )
+            }
+        }
+
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
@@ -1364,157 +1427,593 @@ private fun CartScreen(
             }
         } else {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 items.forEach { (food, quantity) ->
                     Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             FoodArtwork(food, Modifier.size(76.dp))
                             Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(food.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text(food.price.toString() + " ₽ за шт.", color = TextMuted, fontSize = 11.sp)
-                                Text((food.price * quantity).toString() + " ₽", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    food.name,
+                                    color = TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    food.price.toString() + " ₽ за шт. · " + food.weight,
+                                    color = TextMuted,
+                                    fontSize = 10.sp
+                                )
+                                Text(
+                                    (food.price * quantity).toString() + " ₽",
+                                    color = Accent,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                IconButton(onClick = { onDelete(food) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить", tint = TextMuted, modifier = Modifier.size(18.dp))
+                                IconButton(
+                                    onClick = { onDelete(food) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Filled.DeleteOutline,
+                                        contentDescription = "Удалить блюдо",
+                                        tint = TextMuted,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
-                                QuantityControl(quantity, onMinus = { onRemove(food) }, onPlus = { onAdd(food) })
+                                QuantityControl(
+                                    quantity,
+                                    onMinus = { onRemove(food) },
+                                    onPlus = { onAdd(food) }
+                                )
                             }
                         }
                     }
                 }
-                OutlinedTextField(
-                    value = "",
-                    onValueChange = {},
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = false,
-                    placeholder = { Text("Промокоды подключим на следующем этапе", fontSize = 12.sp, color = TextMuted) },
-                    leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null, tint = TextMuted) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        disabledBorderColor = Stroke,
-                        disabledTextColor = TextSecondary,
-                        disabledContainerColor = SurfaceColor
+
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        "КОММЕНТАРИЙ К ЗАКАЗУ",
+                        color = TextMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
                     )
-                )
+                    OutlinedTextField(
+                        value = draft.orderComment,
+                        onValueChange = { onDraftChange(draft.copy(orderComment = it.take(300))) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(
+                                "Например: не класть васаби, соус отдельно…",
+                                color = TextMuted,
+                                fontSize = 12.sp
+                            )
+                        },
+                        minLines = 2,
+                        maxLines = 4,
+                        supportingText = {
+                            Text(
+                                "${draft.orderComment.length}/300",
+                                color = TextMuted,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent,
+                            unfocusedBorderColor = Stroke,
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary,
+                            focusedContainerColor = SurfaceColor,
+                            unfocusedContainerColor = SurfaceColor,
+                            cursorColor = Accent
+                        )
+                    )
+                }
+
+                Surface(color = SurfaceColor, shape = RoundedCornerShape(15.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(13.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = Accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(9.dp))
+                        Text(
+                            "Промокоды и скидки появятся после подключения подтверждённых акций Sushi_Time.",
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+
                 Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SummaryRow("Товары", total.toString() + " ₽")
-                        SummaryRow("Доставка", "Рассчитается при оформлении")
+                    Column(
+                        Modifier.padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SummaryRow("Блюд в корзине", itemCount.toString() + " шт.")
+                        SummaryRow("Сумма товаров", total.toString() + " ₽")
+                        SummaryRow("Доставка", "Уточняется по адресу")
                         Divider(color = Stroke)
-                        SummaryRow("Итого", total.toString() + " ₽", emphasize = true)
+                        SummaryRow("Итого без доставки", total.toString() + " ₽", emphasize = true)
+                        Text(
+                            "Стоимость доставки будет указана после подключения зон и тарифов.",
+                            color = TextMuted,
+                            fontSize = 10.sp,
+                            lineHeight = 14.sp
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
             }
+
             Surface(color = Background) {
-                Button(
-                    onClick = onCheckout,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
-                    shape = RoundedCornerShape(15.dp)
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("Оформить заказ  ·  " + total + " ₽", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SummaryRow(label: String, value: String, emphasize: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = if (emphasize) TextPrimary else TextSecondary, fontSize = if (emphasize) 15.sp else 12.sp, fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal)
-        Spacer(Modifier.weight(1f))
-        Text(value, color = if (emphasize) Accent else TextPrimary, fontSize = if (emphasize) 16.sp else 12.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun CheckoutScreen(total: Int, onBack: () -> Unit, onInfo: () -> Unit) {
-    var address by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var comment by remember { mutableStateOf("") }
-    var pickup by remember { mutableStateOf(false) }
-    var showNotice by remember { mutableStateOf(false) }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary) }
-            Text("Оформление заказа", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryPill("Доставка", !pickup) { pickup = false }
-                CategoryPill("Самовывоз", pickup) { pickup = true }
-            }
-            if (!pickup) {
-                CheckoutField("Адрес доставки", address, { address = it }, "Город, улица, дом")
-            }
-            CheckoutField("Телефон", phone, { phone = it }, "+7 ___ ___-__-__")
-            CheckoutField("Комментарий курьеру", comment, { comment = it }, "Подъезд, этаж, домофон…")
-            Surface(color = SurfaceColor, shape = RoundedCornerShape(15.dp)) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.AccessTime, contentDescription = null, tint = Accent)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Время доставки", color = TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Button(
+                        onClick = onCheckout,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent,
+                            contentColor = Background
+                        ),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Text(
+                            "Перейти к оформлению  ·  $total ₽",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
-                    Text("Доступные интервалы появятся после подключения расписания ресторана.", color = TextMuted, fontSize = 12.sp)
+                    Text(
+                        "Доставка рассчитывается отдельно",
+                        color = TextMuted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
                 }
-            }
-            Surface(color = SurfaceColor, shape = RoundedCornerShape(15.dp)) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Оплата", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                    Text("Способы оплаты пока не подключены. На этом этапе заказ не отправляется.", color = TextMuted, fontSize = 12.sp)
-                }
-            }
-            SummaryRow("Итого по корзине", total.toString() + " ₽", emphasize = true)
-            Spacer(Modifier.height(12.dp))
-        }
-        Surface(color = Background) {
-            Button(
-                onClick = { showNotice = true },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
-                shape = RoundedCornerShape(15.dp)
-            ) {
-                Text("Продолжить", fontWeight = FontWeight.Bold)
             }
         }
     }
-    if (showNotice) {
+
+    if (showClearDialog) {
         AlertDialog(
-            onDismissRequest = { showNotice = false },
+            onDismissRequest = { showClearDialog = false },
             containerColor = Elevated,
-            title = { Text("Оформление пока в разработке", color = TextPrimary) },
-            text = { Text("Для приёма заказов нужно подключить реальные адреса доставки, расписание, способы оплаты и сервер Sushi_Time. Сейчас приложение работает в демонстрационном режиме.", color = TextSecondary) },
+            title = { Text("Очистить корзину?", color = TextPrimary) },
+            text = {
+                Text(
+                    "Все выбранные блюда и комментарий к заказу будут удалены.",
+                    color = TextSecondary
+                )
+            },
             confirmButton = {
-                Button(onClick = { showNotice = false; onInfo() }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
-                    Text("Понятно", color = Background)
-                }
+                Button(
+                    onClick = {
+                        showClearDialog = false
+                        onClear()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent,
+                        contentColor = Background
+                    )
+                ) { Text("Очистить") }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { showClearDialog = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SurfaceColor,
+                        contentColor = TextPrimary
+                    )
+                ) { Text("Отмена") }
             }
         )
     }
 }
 
 @Composable
-private fun CheckoutField(label: String, value: String, onValueChange: (String) -> Unit, placeholder: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun SummaryRow(label: String, value: String, emphasize: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            color = if (emphasize) TextPrimary else TextSecondary,
+            fontSize = if (emphasize) 15.sp else 12.sp,
+            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Normal
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            value,
+            color = if (emphasize) Accent else TextPrimary,
+            fontSize = if (emphasize) 16.sp else 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun CheckoutScreen(
+    items: List<Pair<Food, Int>>,
+    total: Int,
+    draft: OrderDraft,
+    onDraftChange: (OrderDraft) -> Unit,
+    onBack: () -> Unit
+) {
+    var showValidationErrors by remember { mutableStateOf(false) }
+    var showReviewDialog by remember { mutableStateOf(false) }
+    var showDemoNotice by remember { mutableStateOf(false) }
+    val validationMessage = OrderDraftValidation.validationMessage(draft)
+    val itemCount = items.sumOf { it.second }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Оформление заказа", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Контакты и способ получения", color = TextMuted, fontSize = 10.sp)
+            }
+        }
+
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Text("КАК ПОЛУЧИТЬ ЗАКАЗ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SelectionOption(
+                    title = "Доставка",
+                    subtitle = "Привезти по адресу",
+                    selected = draft.fulfillmentMethod == FulfillmentMethod.DELIVERY,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onDraftChange(draft.copy(fulfillmentMethod = FulfillmentMethod.DELIVERY)) }
+                )
+                SelectionOption(
+                    title = "Самовывоз",
+                    subtitle = "Забрать самостоятельно",
+                    selected = draft.fulfillmentMethod == FulfillmentMethod.PICKUP,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onDraftChange(draft.copy(fulfillmentMethod = FulfillmentMethod.PICKUP)) }
+                )
+            }
+
+            Text("КОНТАКТЫ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            CheckoutField(
+                label = "Имя получателя",
+                value = draft.customerName,
+                onValueChange = { onDraftChange(draft.copy(customerName = it.take(60))) },
+                placeholder = "Как к вам обращаться?"
+            )
+            CheckoutField(
+                label = "Телефон для связи",
+                value = draft.phone,
+                onValueChange = { onDraftChange(draft.copy(phone = AuthValidation.normalizePhone(it).take(16))) },
+                placeholder = "+49 151 1234 5678",
+                keyboardType = KeyboardType.Phone
+            )
+
+            if (draft.fulfillmentMethod == FulfillmentMethod.DELIVERY) {
+                Text("АДРЕС ДОСТАВКИ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                CheckoutField(
+                    label = "Город, улица и дом",
+                    value = draft.address,
+                    onValueChange = { onDraftChange(draft.copy(address = it.take(160))) },
+                    placeholder = "Например: Берлин, Musterstraße 12"
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CheckoutField(
+                        label = "Квартира",
+                        value = draft.apartment,
+                        onValueChange = { onDraftChange(draft.copy(apartment = it.take(20))) },
+                        placeholder = "Кв. 12",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CheckoutField(
+                        label = "Подъезд",
+                        value = draft.entrance,
+                        onValueChange = { onDraftChange(draft.copy(entrance = it.take(20))) },
+                        placeholder = "2",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CheckoutField(
+                        label = "Этаж",
+                        value = draft.floor,
+                        onValueChange = { onDraftChange(draft.copy(floor = it.take(20))) },
+                        placeholder = "5",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CheckoutField(
+                        label = "Домофон",
+                        value = draft.intercom,
+                        onValueChange = { onDraftChange(draft.copy(intercom = it.take(30))) },
+                        placeholder = "Код",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                CheckoutField(
+                    label = "Комментарий курьеру",
+                    value = draft.courierComment,
+                    onValueChange = { onDraftChange(draft.copy(courierComment = it.take(200))) },
+                    placeholder = "Как найти вход, куда позвонить…",
+                    singleLine = false
+                )
+            }
+
+            Text("ПОЖЕЛАНИЯ К ЗАКАЗУ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            CheckoutField(
+                label = "Комментарий ресторану",
+                value = draft.orderComment,
+                onValueChange = { onDraftChange(draft.copy(orderComment = it.take(300))) },
+                placeholder = "Например: соус отдельно, без палочек…",
+                singleLine = false
+            )
+
+            Text("СПОСОБ ОПЛАТЫ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            SelectionOption(
+                title = PaymentPreference.CASH_ON_RECEIPT.title,
+                subtitle = "Предпочтение для макета заказа",
+                selected = draft.paymentPreference == PaymentPreference.CASH_ON_RECEIPT,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onDraftChange(draft.copy(paymentPreference = PaymentPreference.CASH_ON_RECEIPT)) }
+            )
+            SelectionOption(
+                title = PaymentPreference.CARD_ON_RECEIPT.title,
+                subtitle = "Предпочтение для макета заказа",
+                selected = draft.paymentPreference == PaymentPreference.CARD_ON_RECEIPT,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onDraftChange(draft.copy(paymentPreference = PaymentPreference.CARD_ON_RECEIPT)) }
+            )
+            DemoNotice(
+                "Пока демонстрационное оформление",
+                "Выбор способа оплаты сохраняется только в форме. Оплата, расписание кухни и отправка заказа подключаются вместе с backend Sushi_Time."
+            )
+
+            if (showValidationErrors && validationMessage != null) {
+                Text(
+                    validationMessage,
+                    color = Color(0xFFEF7770),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
+                Column(
+                    Modifier.padding(15.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("ВАШ ЗАКАЗ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    items.forEach { (food, quantity) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                food.name + " × " + quantity,
+                                color = TextSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                (food.price * quantity).toString() + " ₽",
+                                color = TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Divider(color = Stroke)
+                    SummaryRow("Блюд", "$itemCount шт.")
+                    SummaryRow("Сумма товаров", "$total ₽")
+                    SummaryRow("Доставка", "Уточняется")
+                    SummaryRow("Итого без доставки", "$total ₽", emphasize = true)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
+        Surface(color = Background) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Button(
+                    onClick = {
+                        showValidationErrors = true
+                        if (OrderDraftValidation.canReview(draft)) showReviewDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent,
+                        contentColor = Background
+                    ),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Text("Проверить заказ  ·  $total ₽", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "Это ещё не отправка заказа в ресторан",
+                    color = TextMuted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+        }
+    }
+
+    if (showReviewDialog) {
+        AlertDialog(
+            onDismissRequest = { showReviewDialog = false },
+            containerColor = Elevated,
+            title = { Text("Проверьте заказ", color = TextPrimary) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("Получение: ${draft.fulfillmentMethod.title}", color = TextPrimary, fontSize = 13.sp)
+                    Text("Получатель: ${draft.customerName}", color = TextSecondary, fontSize = 12.sp)
+                    Text("Телефон: ${draft.phone}", color = TextSecondary, fontSize = 12.sp)
+                    if (draft.fulfillmentMethod == FulfillmentMethod.DELIVERY) {
+                        Text("Адрес: ${draft.address}", color = TextSecondary, fontSize = 12.sp)
+                        val details = listOfNotNull(
+                            draft.apartment.takeIf { it.isNotBlank() }?.let { "Кв. $it" },
+                            draft.entrance.takeIf { it.isNotBlank() }?.let { "подъезд $it" },
+                            draft.floor.takeIf { it.isNotBlank() }?.let { "этаж $it" },
+                            draft.intercom.takeIf { it.isNotBlank() }?.let { "домофон $it" }
+                        )
+                        if (details.isNotEmpty()) {
+                            Text(details.joinToString(" · "), color = TextSecondary, fontSize = 11.sp)
+                        }
+                        if (draft.courierComment.isNotBlank()) {
+                            Text("Курьеру: ${draft.courierComment}", color = TextSecondary, fontSize = 12.sp)
+                        }
+                    }
+                    if (draft.orderComment.isNotBlank()) {
+                        Text("Комментарий к заказу: ${draft.orderComment}", color = TextSecondary, fontSize = 12.sp)
+                    }
+                    Text("Оплата: ${draft.paymentPreference.title}", color = TextSecondary, fontSize = 12.sp)
+                    Divider(color = Stroke)
+                    items.forEach { (food, quantity) ->
+                        Text(
+                            "${food.name} × $quantity — ${food.price * quantity} ₽",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                    SummaryRow("Итого без доставки", "$total ₽", emphasize = true)
+                    DemoNotice(
+                        "Заказ не отправлен",
+                        "Данные проверены только на устройстве. После подключения сервера появится реальная отправка заказа и подтверждение ресторана."
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showReviewDialog = false; showDemoNotice = true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent,
+                        contentColor = Background
+                    )
+                ) { Text("Готово") }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { showReviewDialog = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SurfaceColor,
+                        contentColor = TextPrimary
+                    )
+                ) { Text("Изменить") }
+            }
+        )
+    }
+
+    if (showDemoNotice) {
+        AlertDialog(
+            onDismissRequest = { showDemoNotice = false },
+            containerColor = Elevated,
+            title = { Text("Проверка пройдена", color = TextPrimary) },
+            text = {
+                Text(
+                    "Форма заказа заполнена. Корзина сохранена, но заказ не отправлен и оплата не выполнена — это локальный демонстрационный режим.",
+                    color = TextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showDemoNotice = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent,
+                        contentColor = Background
+                    )
+                ) { Text("Понятно") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SelectionOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick),
+        color = if (selected) Color(0xFF3A251E) else SurfaceColor,
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = if (selected) Accent else Stroke
+        )
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = TextMuted, fontSize = 10.sp)
+            }
+            if (selected) {
+                Icon(Icons.Filled.Info, contentDescription = "Выбрано", tint = Accent, modifier = Modifier.size(17.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckoutField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
+            singleLine = singleLine,
+            maxLines = if (singleLine) 1 else 4,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             placeholder = { Text(placeholder, color = TextMuted, fontSize = 12.sp) },
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -1529,6 +2028,7 @@ private fun CheckoutField(label: String, value: String, onValueChange: (String) 
         )
     }
 }
+
 
 @Composable
 private fun OrdersScreen() {
