@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +79,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -486,9 +489,9 @@ private fun HomeScreen(
             }
         }
         item {
-            PromoBanner(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                onClick = { onCategory("Сеты") }
+            HomePromoSlider(
+                modifier = Modifier,
+                onCategory = onCategory
             )
         }
         item {
@@ -549,37 +552,207 @@ private fun HomeScreen(
     }
 }
 
+private data class HomePromoSlide(
+    val eyebrow: String,
+    val title: String,
+    val subtitle: String,
+    val action: String,
+    val category: String,
+    val imageRes: Int
+)
+
+private val homePromoSlides = listOf(
+    HomePromoSlide(
+        eyebrow = "ХИТЫ ВЕЧЕРА",
+        title = "Сеты для хорошего вечера",
+        subtitle = "Любимые сочетания в одном заказе",
+        action = "Смотреть сеты",
+        category = "Сеты",
+        imageRes = R.drawable.banner_sets_evening
+    ),
+    HomePromoSlide(
+        eyebrow = "ИЗ ПЕЧИ",
+        title = "Запечённые роллы",
+        subtitle = "Румяные и насыщенные по вкусу",
+        action = "Смотреть роллы",
+        category = "Роллы",
+        imageRes = R.drawable.food_baked_roll
+    ),
+    HomePromoSlide(
+        eyebrow = "ДЛЯ КОМПАНИИ",
+        title = "Пицца, которой хочется делиться",
+        subtitle = "Добавь любимое к заказу",
+        action = "Выбрать пиццу",
+        category = "Пицца",
+        imageRes = R.drawable.food_pepperoni
+    ),
+    HomePromoSlide(
+        eyebrow = "ГОРЯЧЕЕ МЕНЮ",
+        title = "Вок для вкусного перерыва",
+        subtitle = "Горячее блюдо с ярким вкусом",
+        action = "Смотреть вок",
+        category = "Вок",
+        imageRes = R.drawable.food_chicken_wok
+    )
+)
+
 @Composable
-private fun PromoBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3A2119), Color(0xFF1C1716), Color(0xFF252528))))
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("ПРЕДЛОЖЕНИЕ", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-            Text("Сеты роллов\nдля хорошего вечера", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp)
-            Text("Скоро здесь будут акции Sushi_Time", color = TextSecondary, fontSize = 11.sp)
-            Surface(color = Accent, shape = RoundedCornerShape(12.dp)) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Смотреть меню", color = Background, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = Background, modifier = Modifier.size(14.dp))
-                }
+private fun HomePromoSlider(
+    modifier: Modifier = Modifier,
+    onCategory: (String) -> Unit
+) {
+    val pagerState = rememberPagerState(pageCount = { homePromoSlides.size })
+
+    LaunchedEffect(pagerState) {
+        while (true) {
+            delay(5_000L)
+            if (!pagerState.isScrollInProgress) {
+                val nextPage = (pagerState.currentPage + 1) % homePromoSlides.size
+                pagerState.animateScrollToPage(nextPage)
             }
         }
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(150.dp),
+            pageSpacing = 10.dp
+        ) { page ->
+            val slide = homePromoSlides[page]
+            HomePromoSlideCard(
+                slide = slide,
+                onClick = { onCategory(slide.category) }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            homePromoSlides.indices.forEach { index ->
+                val selected = pagerState.currentPage == index
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .size(width = if (selected) 16.dp else 5.dp, height = 5.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) Accent else Color(0xFF68686E))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePromoSlideCard(
+    slide: HomePromoSlide,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF352019), Color(0xFF171719), Color(0xFF111113))
+                )
+            )
+    ) {
+        Image(
+            painter = painterResource(slide.imageRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
         Box(
             modifier = Modifier
-                .size(112.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.radialGradient(listOf(Color(0xFFB85A2A), Color(0xFF30201C), Color(0xFF1A1717)))),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xF20D0D0F),
+                            0.43f to Color(0xD90D0D0F),
+                            0.72f to Color(0x660D0D0F),
+                            1.0f to Color.Transparent
+                        )
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0x22000000), Color.Transparent, Color(0x33000000))
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.72f)
+                .align(Alignment.CenterStart)
+                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("🍱", fontSize = 64.sp)
+            Text(
+                slide.eyebrow,
+                color = Accent,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+                maxLines = 1
+            )
+            Text(
+                slide.title,
+                color = TextPrimary,
+                fontSize = 18.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                slide.subtitle,
+                color = Color(0xFFD0CDD0),
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Surface(
+                color = Accent,
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        slide.action,
+                        color = Background,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Icon(
+                        Icons.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = Background,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -1465,9 +1638,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.3.1",
+            subtitle = "Sushi_Time · версия 0.3.2",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.3.1 — тестовый Android-прототип. На главной добавлено управление количеством блюд в корзине. Профиль и проверка кода работают в локальном демонстрационном режиме; SMS, настоящие аккаунты и приём заказов не подключены.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.3.2 — тестовый Android-прототип. На главном экране появился слайдер с категориями блюд, автопрокруткой и ручным свайпом. Профиль остаётся локальным демо; SMS, настоящие аккаунты и приём заказов не подключены.") }
         )
 
         Spacer(Modifier.height(14.dp))
