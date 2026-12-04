@@ -746,7 +746,10 @@ private fun CompactQuantityControl(
             modifier = Modifier.height(34.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onMinus, modifier = Modifier.size(29.dp)) {
+            Box(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onMinus),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     Icons.Filled.Remove,
                     contentDescription = "Уменьшить количество",
@@ -759,9 +762,12 @@ private fun CompactQuantityControl(
                 color = TextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.widthIn(min = 14.dp)
+                modifier = Modifier.widthIn(min = 18.dp)
             )
-            IconButton(onClick = onPlus, modifier = Modifier.size(29.dp)) {
+            Box(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPlus),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     Icons.Filled.Add,
                     contentDescription = "Увеличить количество",
