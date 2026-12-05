@@ -31,7 +31,7 @@ internal data class CatalogProductDto(
     @SerialName("is_available") val isAvailable: Boolean = true
 )
 
-internal data class CatalogSnapshot(
+data class CatalogSnapshot(
     val products: List<Food>,
     val categories: List<String>
 )
