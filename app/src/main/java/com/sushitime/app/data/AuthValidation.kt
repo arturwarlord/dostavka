@@ -1,8 +1,6 @@
 package com.sushitime.app.data
 
 object AuthValidation {
-    const val DEMO_CODE = "000000"
-
     fun normalizePhone(value: String): String {
         val trimmed = value.trim()
         val hasLeadingPlus = trimmed.startsWith("+")
