@@ -25,10 +25,11 @@ class AuthValidationTest {
     }
 
     @Test
-    fun codeMustContainExactlySixDigits() {
-        assertTrue(AuthValidation.isValidCode("000000"))
-        assertFalse(AuthValidation.isValidCode("00000"))
-        assertFalse(AuthValidation.isValidCode("00000a"))
+    fun smsCodeMustContainExactlySixDigits() {
+        assertTrue(AuthValidation.isValidCode("482619"))
+        assertFalse(AuthValidation.isValidCode("48261"))
+        assertFalse(AuthValidation.isValidCode("48261a"))
+        assertFalse(AuthValidation.isValidCode("4826190"))
     }
 
     @Test
