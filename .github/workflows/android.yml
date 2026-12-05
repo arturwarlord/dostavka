@@ -46,8 +46,10 @@ jobs:
             echo "::error::Missing GitHub Actions secret SUPABASE_URL."
             exit 1
           fi
-          if [[ "$SUPABASE_URL" != https://*.supabase.co* ]]; then
-            echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL."
+          expected_url="https://mippqlesmzltfrnwzovp.supabase.co"
+          normalized_url="${SUPABASE_URL%/}"
+          if [[ "$normalized_url" != "$expected_url" ]]; then
+            echo "::error::SUPABASE_URL does not target the Sushi_Time Supabase project."
             exit 1
           fi
           if [[ "$SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
