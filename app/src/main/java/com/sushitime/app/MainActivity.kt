@@ -130,6 +130,7 @@ private val Success = Color(0xFF22C55E)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SupabaseClientProvider.initialize(applicationContext)
         window.statusBarColor = android.graphics.Color.rgb(13, 13, 15)
         window.navigationBarColor = android.graphics.Color.rgb(13, 13, 15)
         window.decorView.systemUiVisibility = 0
