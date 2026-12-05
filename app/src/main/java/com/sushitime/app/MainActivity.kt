@@ -206,8 +206,21 @@ private fun SushiTimeApp() {
                 if (userId != null) {
                     authenticatedUserId = userId
                     sessionPhone = repository.currentPhone().orEmpty()
-                    profileName = repository.loadProfileName().orEmpty()
+                    // A valid auth session remains valid even when the profile
+                    // read temporarily fails (for example during a network outage).
                     isAuthenticated = true
+                    profileName = try {
+                        repository.loadProfileName().orEmpty()
+                    } catch (profileError: CancellationException) {
+                        throw profileError
+                    } catch (profileError: Exception) {
+                        Log.w(
+                            "SushiTimeAuth",
+                            "Session restored, but the cloud profile could not be loaded.",
+                            profileError
+                        )
+                        ""
+                    }
                 }
             }
         } catch (error: CancellationException) {
