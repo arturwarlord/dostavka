@@ -57,14 +57,14 @@ class AuthRepository(
             "You must verify your phone number before saving a profile."
         }
 
-        supabaseClient.from("profiles").insert(
+        supabaseClient.from("profiles").upsert(
             UserProfileDto(
                 id = userId,
                 fullName = fullName.trim()
-            ),
-            upsert = true,
+            )
+        ) {
             onConflict = "id"
-        )
+        }
     }
 
     suspend fun loadProfileName(): String? {
