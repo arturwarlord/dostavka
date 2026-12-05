@@ -1,3 +1,25 @@
+import java.util.Properties
+
+val localSupabaseProperties = Properties().apply {
+    val propertiesFile = rootProject.file("local.properties")
+    if (propertiesFile.isFile) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun String.toBuildConfigStringLiteral(): String =
+    "\"${replace("\\\\", "\\\\\\\\").replace("\"", "\\\\"")}\""
+
+val supabaseUrl = providers.environmentVariable("SUPABASE_URL").orNull
+    ?: providers.gradleProperty("SUPABASE_URL").orNull
+    ?: localSupabaseProperties.getProperty("SUPABASE_URL")
+    ?: ""
+
+val supabasePublishableKey = providers.environmentVariable("SUPABASE_PUBLISHABLE_KEY").orNull
+    ?: providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY").orNull
+    ?: localSupabaseProperties.getProperty("SUPABASE_PUBLISHABLE_KEY")
+    ?: ""
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -15,13 +37,21 @@ android {
         applicationId = "com.sushitime.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.3"
+        versionCode = 10
+        versionName = "0.4.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "SUPABASE_URL", supabaseUrl.toBuildConfigStringLiteral())
+        buildConfigField(
+            "String",
+            "SUPABASE_PUBLISHABLE_KEY",
+            supabasePublishableKey.toBuildConfigStringLiteral()
+        )
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -44,6 +74,13 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+
+    // Supabase Kotlin SDK 3.9.0 is the latest stable v3 release.
+    implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
+    implementation("io.github.jan-tennert.supabase:auth-kt")
+    implementation("io.github.jan-tennert.supabase:postgrest-kt")
+    implementation("io.github.jan-tennert.supabase:storage-kt")
+    implementation("io.ktor:ktor-client-android:3.6.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
