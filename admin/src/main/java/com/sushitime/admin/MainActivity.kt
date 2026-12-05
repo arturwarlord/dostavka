@@ -120,6 +120,7 @@ private fun AdminApp(context: android.content.Context) {
 
 @Composable
 private fun AdminGate(backend: AdminBackend) {
+    val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var role by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
@@ -163,9 +164,15 @@ private fun AdminGate(backend: AdminBackend) {
             email = email,
             role = role.orEmpty(),
             onLogout = {
-                backend.repository.signOut()
-                role = null
-                email = ""
+                scope.launch {
+                    try {
+                        backend.repository.signOut()
+                        role = null
+                        email = ""
+                    } catch (_: Exception) {
+                        gateError = "Не удалось завершить сеанс. Попробуй ещё раз."
+                    }
+                }
             }
         )
     }
