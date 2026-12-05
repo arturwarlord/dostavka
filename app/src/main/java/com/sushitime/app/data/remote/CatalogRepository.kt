@@ -3,7 +3,6 @@ package com.sushitime.app.data.remote
 import com.sushitime.app.data.Food
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.result.decodeList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
