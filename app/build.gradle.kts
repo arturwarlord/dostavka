@@ -1,5 +1,10 @@
 import java.util.Properties
 
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
 val localSupabaseProperties = Properties().apply {
     val propertiesFile = rootProject.file("local.properties")
     if (propertiesFile.isFile) {
@@ -7,8 +12,10 @@ val localSupabaseProperties = Properties().apply {
     }
 }
 
-fun String.toBuildConfigStringLiteral(): String =
-    "\"${replace("\\\\", "\\\\\\\\").replace("\"", "\\\\"")}\""
+fun String.toBuildConfigStringLiteral(): String {
+    val escaped = replace("\\", "\\\\").replace("\"", "\\\"")
+    return "\"" + escaped + "\""
+}
 
 val supabaseUrl = providers.environmentVariable("SUPABASE_URL").orNull
     ?: providers.gradleProperty("SUPABASE_URL").orNull
@@ -19,11 +26,6 @@ val supabasePublishableKey = providers.environmentVariable("SUPABASE_PUBLISHABLE
     ?: providers.gradleProperty("SUPABASE_PUBLISHABLE_KEY").orNull
     ?: localSupabaseProperties.getProperty("SUPABASE_PUBLISHABLE_KEY")
     ?: ""
-
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
 
 android {
     namespace = "com.sushitime.app"
