@@ -88,6 +88,15 @@ class AdminRepository(private val client: SupabaseClient) {
 
     suspend fun saveCategory(category: AdminCategory) {
         client.from("categories").upsert(category) { onConflict = "id" }
+        // Hiding a category also hides its products so the customer catalog never
+        // receives an available product whose parent category is inactive.
+        if (!category.isActive) {
+            client.from("products").update({
+                set("is_available", false)
+            }) {
+                filter { eq("category_id", category.id) }
+            }
+        }
     }
 
     suspend fun saveProduct(product: AdminProduct) {
