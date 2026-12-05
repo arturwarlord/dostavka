@@ -7,7 +7,7 @@
 Проект: `mippqlesmzltfrnwzovp`.
 
 1. Проверь, что **Authentication → Providers → Email** включён.
-2. Открой **Authentication → Email Templates → Magic Link**. Шаблон должен выводить именно OTP через `{{ .Token }}`, например:
+2. Открой **Authentication → Email Templates**. Для числового кода добавь `{{ .Token }}` в оба шаблона: **Magic Link / OTP** (для уже подтверждённых пользователей) и **Confirm signup** (для новых или ещё не подтверждённых адресов). Supabase использует разные шаблоны для этих состояний. Пример содержимого каждого шаблона:
 
 ```html
 <h2>Код входа в Sushi_Time</h2>
