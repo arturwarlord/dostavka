@@ -113,9 +113,11 @@ import com.sushitime.app.data.PaymentPreference
 import com.sushitime.app.data.remote.AuthRepository
 import com.sushitime.app.data.remote.AuthProfile
 import com.sushitime.app.data.remote.CatalogRepository
+import com.sushitime.app.data.remote.OrderRepository
 import com.sushitime.app.data.remote.SupabaseClientProvider
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import java.util.UUID
 
 private val Background = Color(0xFF0D0D0F)
 private val SurfaceColor = Color(0xFF1B1B1F)
@@ -188,6 +190,13 @@ private fun SushiTimeApp() {
     val authRepository = remember {
         if (SupabaseClientProvider.isConfigured) {
             AuthRepository(SupabaseClientProvider.client)
+        } else {
+            null
+        }
+    }
+    val orderRepository = remember {
+        if (SupabaseClientProvider.isConfigured) {
+            OrderRepository(SupabaseClientProvider.client)
         } else {
             null
         }
@@ -410,6 +419,18 @@ private fun SushiTimeApp() {
                         total = cartTotal,
                         draft = orderDraft,
                         onDraftChange = onOrderDraftChange,
+                        isAuthenticated = isAuthenticated,
+                        onSignIn = { showAuthFlow = true },
+                        onSubmit = { requestId, draft, items ->
+                            val repository = orderRepository
+                                ?: error("Подключение к серверу недоступно.")
+                            repository.createOrder(requestId, draft, items)
+                        },
+                        onOrderSubmitted = {
+                            cart.clear()
+                            orderDraft = OrderDraft()
+                            preferences.edit().remove("order_comment").apply()
+                        },
                         onBack = { showCheckout = false }
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
@@ -1807,11 +1828,19 @@ private fun CheckoutScreen(
     total: Int,
     draft: OrderDraft,
     onDraftChange: (OrderDraft) -> Unit,
+    isAuthenticated: Boolean,
+    onSignIn: () -> Unit,
+    onSubmit: suspend (requestId: String, draft: OrderDraft, items: List<Pair<Food, Int>>) -> String,
+    onOrderSubmitted: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var showValidationErrors by remember { mutableStateOf(false) }
     var showReviewDialog by remember { mutableStateOf(false) }
-    var showDemoNotice by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var submitError by remember { mutableStateOf<String?>(null) }
+    var createdOrderId by remember { mutableStateOf<String?>(null) }
+    var requestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     val validationMessage = OrderDraftValidation.validationMessage(draft)
     val itemCount = items.sumOf { it.second }
 
@@ -1941,10 +1970,20 @@ private fun CheckoutScreen(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { onDraftChange(draft.copy(paymentPreference = PaymentPreference.CARD_ON_RECEIPT)) }
             )
-            DemoNotice(
-                "Пока демонстрационное оформление",
-                "Выбор способа оплаты сохраняется только в форме. Оплата, расписание кухни и отправка заказа подключаются вместе с backend Sushi_Time."
-            )
+            if (!isAuthenticated) {
+                Surface(color = SurfaceColor, shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Войди, чтобы отправить заказ", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Заказы привязываются к аккаунту. Вход подтверждается кодом из электронной почты.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Button(
+                            onClick = onSignIn,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text("Войти по почте") }
+                    }
+                }
+            }
 
             if (showValidationErrors && validationMessage != null) {
                 Text(
@@ -1953,6 +1992,9 @@ private fun CheckoutScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
+            }
+            if (submitError != null) {
+                Text(submitError.orEmpty(), color = Color(0xFFEF7770), fontSize = 12.sp, lineHeight = 17.sp)
             }
 
             Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
@@ -1995,20 +2037,27 @@ private fun CheckoutScreen(
             ) {
                 Button(
                     onClick = {
+                        submitError = null
                         showValidationErrors = true
-                        if (OrderDraftValidation.canReview(draft)) showReviewDialog = true
+                        when {
+                            !isAuthenticated -> onSignIn()
+                            OrderDraftValidation.canReview(draft) && items.isNotEmpty() -> showReviewDialog = true
+                        }
                     },
+                    enabled = !submitting && items.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Accent,
-                        contentColor = Background
+                        contentColor = Background,
+                        disabledContainerColor = Elevated,
+                        disabledContentColor = TextMuted
                     ),
                     shape = RoundedCornerShape(15.dp)
                 ) {
-                    Text("Проверить заказ  ·  $total ₽", fontWeight = FontWeight.Bold)
+                    Text(if (isAuthenticated) "Проверить и отправить  ·  $total ₽" else "Войти для оформления", fontWeight = FontWeight.Bold)
                 }
                 Text(
-                    "Это ещё не отправка заказа в ресторан",
+                    if (isAuthenticated) "После отправки заказ поступит в ресторан" else "Для отправки заказа нужен аккаунт",
                     color = TextMuted,
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -2019,7 +2068,7 @@ private fun CheckoutScreen(
 
     if (showReviewDialog) {
         AlertDialog(
-            onDismissRequest = { showReviewDialog = false },
+            onDismissRequest = { if (!submitting) showReviewDialog = false },
             containerColor = Elevated,
             title = { Text("Проверьте заказ", color = TextPrimary) },
             text = {
@@ -2058,52 +2107,63 @@ private fun CheckoutScreen(
                         )
                     }
                     SummaryRow("Итого без доставки", "$total ₽", emphasize = true)
-                    DemoNotice(
-                        "Заказ не отправлен",
-                        "Данные проверены только на устройстве. После подключения сервера появится реальная отправка заказа и подтверждение ресторана."
-                    )
+                    Text("Сумма блюд будет пересчитана сервером по актуальному меню. Стоимость доставки ресторан подтвердит отдельно.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    if (submitError != null) {
+                        Text(submitError.orEmpty(), color = Color(0xFFEF7770), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = { showReviewDialog = false; showDemoNotice = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Accent,
-                        contentColor = Background
-                    )
-                ) { Text("Готово") }
+                    enabled = !submitting && isAuthenticated,
+                    onClick = {
+                        scope.launch {
+                            submitting = true
+                            submitError = null
+                            try {
+                                val id = onSubmit(requestId, draft, items)
+                                createdOrderId = id
+                                showReviewDialog = false
+                                requestId = UUID.randomUUID().toString()
+                                onOrderSubmitted(id)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                submitError = exception.message ?: "Не удалось отправить заказ. Проверь подключение и повтори."
+                            } finally {
+                                submitting = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
+                ) {
+                    Text(if (submitting) "Отправляем..." else "Отправить заказ")
+                }
             },
             dismissButton = {
-                Button(
-                    onClick = { showReviewDialog = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SurfaceColor,
-                        contentColor = TextPrimary
-                    )
-                ) { Text("Изменить") }
+                TextButton(enabled = !submitting, onClick = { showReviewDialog = false }) {
+                    Text("Изменить", color = TextSub)
+                }
             }
         )
     }
 
-    if (showDemoNotice) {
+    createdOrderId?.let { orderId ->
         AlertDialog(
-            onDismissRequest = { showDemoNotice = false },
+            onDismissRequest = { createdOrderId = null; onBack() },
             containerColor = Elevated,
-            title = { Text("Проверка пройдена", color = TextPrimary) },
+            title = { Text("Заказ отправлен", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    "Форма заказа заполнена. Корзина сохранена, но заказ не отправлен и оплата не выполнена — это локальный демонстрационный режим.",
-                    color = TextSecondary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Заказ #${orderId.take(8).uppercase()} создан и поступил в ресторан.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Сейчас он ожидает подтверждения сотрудником Sushi_Time.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                }
             },
             confirmButton = {
                 Button(
-                    onClick = { showDemoNotice = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Accent,
-                        contentColor = Background
-                    )
-                ) { Text("Понятно") }
+                    onClick = { createdOrderId = null; onBack() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
+                ) { Text("Готово") }
             }
         )
     }
