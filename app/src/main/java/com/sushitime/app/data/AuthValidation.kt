@@ -14,6 +14,14 @@ object AuthValidation {
         return normalized.startsWith("+") && digits.length in 10..15
     }
 
+    fun normalizeEmail(value: String): String = value.trim().lowercase()
+
+    fun isValidEmail(value: String): Boolean {
+        val email = normalizeEmail(value)
+        return email.length <= 254 &&
+            Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(email)
+    }
+
     fun isValidCode(value: String): Boolean =
         value.length == 6 && value.all(Char::isDigit)
 

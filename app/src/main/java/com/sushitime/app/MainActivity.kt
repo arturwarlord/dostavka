@@ -111,6 +111,7 @@ import com.sushitime.app.data.OrderDraft
 import com.sushitime.app.data.OrderDraftValidation
 import com.sushitime.app.data.PaymentPreference
 import com.sushitime.app.data.remote.AuthRepository
+import com.sushitime.app.data.remote.AuthProfile
 import com.sushitime.app.data.remote.CatalogRepository
 import com.sushitime.app.data.remote.SupabaseClientProvider
 import android.util.Log
@@ -196,6 +197,7 @@ private fun SushiTimeApp() {
     var authenticatedUserId by remember { mutableStateOf<String?>(null) }
     var profileName by remember { mutableStateOf("") }
     var sessionPhone by remember { mutableStateOf("") }
+    var sessionEmail by remember { mutableStateOf("") }
 
     LaunchedEffect(authRepository) {
         try {
@@ -205,22 +207,18 @@ private fun SushiTimeApp() {
                 val userId = repository.currentUserId()
                 if (userId != null) {
                     authenticatedUserId = userId
-                    sessionPhone = repository.currentPhone().orEmpty()
-                    // A valid auth session remains valid even when the profile
-                    // read temporarily fails (for example during a network outage).
+                    sessionEmail = repository.currentEmail().orEmpty()
                     isAuthenticated = true
-                    profileName = try {
-                        repository.loadProfileName().orEmpty()
+                    val profile = try {
+                        repository.loadProfile()
                     } catch (profileError: CancellationException) {
                         throw profileError
                     } catch (profileError: Exception) {
-                        Log.w(
-                            "SushiTimeAuth",
-                            "Session restored, but the cloud profile could not be loaded.",
-                            profileError
-                        )
-                        ""
+                        Log.w("SushiTimeAuth", "Session restored, but the cloud profile could not be loaded.", profileError)
+                        null
                     }
+                    profileName = profile?.fullName.orEmpty()
+                    sessionPhone = profile?.phone.orEmpty()
                 }
             }
         } catch (error: CancellationException) {
@@ -228,11 +226,7 @@ private fun SushiTimeApp() {
         } catch (error: Exception) {
             Log.w("SushiTimeAuth", "Unable to restore the Supabase session.", error)
         } finally {
-            // Discard the old local-only demo identity from v0.4.5.
-            preferences.edit()
-                .remove("demo_profile_active")
-                .remove("demo_profile_name")
-                .apply()
+            preferences.edit().remove("demo_profile_active").remove("demo_profile_name").apply()
             authReady = true
         }
     }
@@ -362,30 +356,27 @@ private fun SushiTimeApp() {
                     )
                     showAuthFlow -> AuthFlowScreen(
                         onBack = { showAuthFlow = false },
-                        onSendOtp = { phone ->
-                            val repository = authRepository
-                                ?: error("Supabase не настроен в этой сборке.")
-                            repository.sendPhoneOtp(phone)
+                        onSendOtp = { email ->
+                            val repository = authRepository ?: error("Supabase не настроен в этой сборке.")
+                            repository.sendEmailOtp(email)
                         },
-                        onVerifyOtp = { phone, code ->
-                            val repository = authRepository
-                                ?: error("Supabase не настроен в этой сборке.")
-                            val existingName = repository.verifyPhoneOtp(phone, code)
+                        onVerifyOtp = { email, code ->
+                            val repository = authRepository ?: error("Supabase не настроен в этой сборке.")
+                            val profile = repository.verifyEmailOtp(email, code)
                             authenticatedUserId = repository.currentUserId()
-                            sessionPhone = repository.currentPhone().orEmpty().ifBlank { phone }
+                            sessionEmail = repository.currentEmail().orEmpty().ifBlank { email }
+                            sessionPhone = profile?.phone.orEmpty()
+                            profileName = profile?.fullName.orEmpty()
                             isAuthenticated = authenticatedUserId != null
-                            if (!existingName.isNullOrBlank()) {
-                                profileName = existingName
-                            }
-                            existingName
+                            profile
                         },
                         onComplete = { name, phone ->
-                            val repository = authRepository
-                                ?: error("Supabase не настроен в этой сборке.")
-                            repository.saveProfileName(name)
+                            val repository = authRepository ?: error("Supabase не настроен в этой сборке.")
+                            repository.saveProfile(name, phone)
                             authenticatedUserId = repository.currentUserId()
+                            sessionEmail = repository.currentEmail().orEmpty()
                             profileName = name.trim()
-                            sessionPhone = repository.currentPhone().orEmpty().ifBlank { phone }
+                            sessionPhone = phone
                             isAuthenticated = authenticatedUserId != null
                             showAuthFlow = false
                             selectedTab = AppTab.Profile
@@ -393,23 +384,24 @@ private fun SushiTimeApp() {
                     )
                     showProfileEditor -> ProfileEditScreen(
                         initialName = profileName,
-                        sessionPhone = sessionPhone,
+                        initialPhone = sessionPhone,
+                        sessionEmail = sessionEmail,
                         onBack = { showProfileEditor = false },
-                        onSave = { name ->
-                            val repository = authRepository
-                                ?: error("Supabase не настроен в этой сборке.")
-                            repository.saveProfileName(name)
+                        onSave = { name, phone ->
+                            val repository = authRepository ?: error("Supabase не настроен в этой сборке.")
+                            repository.saveProfile(name, phone)
                             profileName = name.trim()
+                            sessionPhone = phone
                             showProfileEditor = false
                         },
                         onSignOut = {
-                            val repository = authRepository
-                                ?: error("Supabase не настроен в этой сборке.")
+                            val repository = authRepository ?: error("Supabase не настроен в этой сборке.")
                             repository.signOut()
                             isAuthenticated = false
                             authenticatedUserId = null
                             profileName = ""
                             sessionPhone = ""
+                            sessionEmail = ""
                             showProfileEditor = false
                         }
                     )
@@ -492,6 +484,7 @@ private fun SushiTimeApp() {
                         authReady = authReady,
                         profileName = profileName,
                         sessionPhone = sessionPhone,
+                        sessionEmail = sessionEmail,
                         onSignIn = { showAuthFlow = true },
                         onEditProfile = { showProfileEditor = true },
                         onFavorites = { showFavorites = true },
@@ -2203,6 +2196,7 @@ private fun ProfileScreen(
     authReady: Boolean,
     profileName: String,
     sessionPhone: String,
+    sessionEmail: String,
     onSignIn: () -> Unit,
     onEditProfile: () -> Unit,
     onFavorites: () -> Unit,
@@ -2223,8 +2217,8 @@ private fun ProfileScreen(
     }
     val profileSubtitle = when {
         !authReady -> "Проверяем сохранённую сессию"
-        !isAuthenticated -> "Войдите по номеру телефона"
-        sessionPhone.isNotBlank() -> sessionPhone
+        !isAuthenticated -> "Войдите по электронной почте"
+        sessionEmail.isNotBlank() -> sessionEmail
         else -> "Аккаунт Sushi_Time"
     }
     val profileAction = when {
@@ -2314,9 +2308,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.4.6",
+            subtitle = "Sushi_Time · версия 0.4.7",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.4.6 — вход и регистрация по SMS через Supabase Auth, облачное хранение имени профиля. Корзина и избранное пока хранятся на устройстве; синхронизация с аккаунтом будет следующим этапом.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.4.7 — вход и регистрация по одноразовому коду из электронной почты через Supabase Auth. Телефон хранится как контакт для заказов.") }
         )
 
         Spacer(Modifier.height(14.dp))
@@ -2339,17 +2333,18 @@ private fun ProfileScreen(
     }
 }
 
-private enum class AuthStep { PHONE, CODE, REGISTER }
+private enum class AuthStep { EMAIL, CODE, REGISTER }
 
 @Composable
 private fun AuthFlowScreen(
     onBack: () -> Unit,
-    onSendOtp: suspend (phone: String) -> Unit,
-    onVerifyOtp: suspend (phone: String, code: String) -> String?,
+    onSendOtp: suspend (email: String) -> Unit,
+    onVerifyOtp: suspend (email: String, code: String) -> AuthProfile?,
     onComplete: suspend (name: String, phone: String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var step by remember { mutableStateOf(AuthStep.PHONE) }
+    var step by remember { mutableStateOf(AuthStep.EMAIL) }
+    var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("+") }
     var code by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
@@ -2358,64 +2353,48 @@ private fun AuthFlowScreen(
     var isLoading by remember { mutableStateOf(false) }
 
     fun requestOtp() {
-        if (!AuthValidation.isValidPhone(phone) || isLoading) return
-        val normalizedPhone = AuthValidation.normalizePhone(phone)
+        if (!AuthValidation.isValidEmail(email) || isLoading) return
+        val normalized = AuthValidation.normalizeEmail(email)
         scope.launch {
-            isLoading = true
-            error = null
-            statusMessage = null
+            isLoading = true; error = null; statusMessage = null
             try {
-                onSendOtp(normalizedPhone)
-                phone = normalizedPhone
-                step = AuthStep.CODE
-                statusMessage = "SMS с кодом отправлено на $normalizedPhone."
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                error = "Не удалось отправить SMS. Проверь номер и настройки SMS-провайдера."
-            } finally {
-                isLoading = false
-            }
+                onSendOtp(normalized)
+                email = normalized; code = ""; step = AuthStep.CODE
+                statusMessage = "Письмо с кодом отправлено на $normalized."
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                error = "Не удалось отправить письмо. Проверь адрес и настройки почтовой отправки Supabase."
+            } finally { isLoading = false }
         }
     }
 
     fun verifyOtp() {
         if (!AuthValidation.isValidCode(code) || isLoading) return
         scope.launch {
-            isLoading = true
-            error = null
+            isLoading = true; error = null
             try {
-                val existingName = onVerifyOtp(phone, code)
-                if (existingName.isNullOrBlank()) {
+                val profile = onVerifyOtp(email, code)
+                if (profile == null || profile.fullName.isBlank()) {
+                    phone = profile?.phone?.ifBlank { "+" } ?: "+"
                     step = AuthStep.REGISTER
                     statusMessage = null
-                } else {
-                    onComplete(existingName, phone)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                error = "Код не подошёл или срок его действия истёк. Проверь код и попробуй ещё раз."
-            } finally {
-                isLoading = false
-            }
+                } else onComplete(profile.fullName, profile.phone)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                error = "Код не подошёл или срок его действия истёк. Проверь почту и попробуй ещё раз."
+            } finally { isLoading = false }
         }
     }
 
     fun saveProfile() {
-        if (!AuthValidation.isValidName(name) || isLoading) return
+        if (!AuthValidation.isValidName(name) || !AuthValidation.isValidPhone(phone) || isLoading) return
         scope.launch {
-            isLoading = true
-            error = null
-            try {
-                onComplete(name.trim(), phone)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                error = "Номер подтверждён, но профиль не удалось сохранить. Проверь подключение и повтори."
-            } finally {
-                isLoading = false
-            }
+            isLoading = true; error = null
+            try { onComplete(name.trim(), AuthValidation.normalizePhone(phone)) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) {
+                error = "Почта подтверждена, но профиль не удалось сохранить. Проверь подключение и повтори."
+            } finally { isLoading = false }
         }
     }
 
@@ -2424,140 +2403,120 @@ private fun AuthFlowScreen(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                enabled = !isLoading,
-                onClick = {
-                    when (step) {
-                        AuthStep.PHONE -> onBack()
-                        AuthStep.CODE -> { step = AuthStep.PHONE; error = null; statusMessage = null }
-                        AuthStep.REGISTER -> { step = AuthStep.CODE; error = null }
-                    }
+            IconButton(enabled = !isLoading, onClick = {
+                when (step) {
+                    AuthStep.EMAIL -> onBack()
+                    AuthStep.CODE -> { step = AuthStep.EMAIL; error = null; statusMessage = null }
+                    AuthStep.REGISTER -> { step = AuthStep.CODE; error = null }
                 }
-            ) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary)
-            }
+            }) { Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary) }
             Column {
                 Text("Sushi_Time", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("Личный профиль", color = TextMuted, fontSize = 10.sp)
             }
         }
 
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier.size(66.dp).clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF4A2517), Color(0xFF171719)))),
-                contentAlignment = Alignment.Center
-            ) { Text("🍣", fontSize = 34.sp) }
+            Box(Modifier.size(66.dp).clip(RoundedCornerShape(20.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF4A2517), Color(0xFF171719)))),
+                contentAlignment = Alignment.Center) { Text("🍣", fontSize = 34.sp) }
 
             when (step) {
-                AuthStep.PHONE -> {
+                AuthStep.EMAIL -> {
                     Text("Вход или регистрация", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Укажи номер телефона в международном формате. Мы отправим одноразовый код для подтверждения.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    Text("НОМЕР ТЕЛЕФОНА", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = AuthValidation.normalizePhone(it).take(16); error = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        enabled = !isLoading,
-                        placeholder = { Text("+49 151 1234 5678", color = TextMuted) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    Text("Укажи свою электронную почту. Мы отправим на неё одноразовый код для входа или создания аккаунта.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("ЭЛЕКТРОННАЯ ПОЧТА", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    OutlinedTextField(value = email, onValueChange = { email = it.take(254); error = null },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
+                        placeholder = { Text("name@example.com", color = TextMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
                             focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
-                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
-                            cursorColor = Accent
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor, cursorColor = Accent
                         )
                     )
                     if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp)
-                    Button(
-                        onClick = ::requestOtp,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        enabled = AuthValidation.isValidPhone(phone) && !isLoading,
+                    Button(onClick = ::requestOtp, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = AuthValidation.isValidEmail(email) && !isLoading,
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
-                        shape = RoundedCornerShape(15.dp)
-                    ) { Text(if (isLoading) "Отправляем SMS..." else "Отправить код", fontWeight = FontWeight.Bold) }
-                    Text("Номер будет использоваться для входа и связи по заказам.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        shape = RoundedCornerShape(15.dp)) {
+                        Text(if (isLoading) "Отправляем письмо..." else "Отправить код на почту", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Телефон добавим в профиль для связи по заказам. Подтверждать его по SMS не нужно.",
+                        color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 }
                 AuthStep.CODE -> {
-                    Text("Подтверждение номера", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Введи шестизначный код из SMS для номера $phone.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        enabled = !isLoading,
+                    Text("Проверь почту", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Введи шестизначный код из письма, отправленного на $email.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
                         placeholder = { Text("123456", color = TextMuted) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
                             focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
-                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
-                            cursorColor = Accent
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor, cursorColor = Accent
                         )
                     )
                     if (statusMessage != null) Text(statusMessage.orEmpty(), color = Success, fontSize = 11.sp)
                     if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp)
-                    Button(
-                        onClick = ::verifyOtp,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    Button(onClick = ::verifyOtp, modifier = Modifier.fillMaxWidth().height(52.dp),
                         enabled = AuthValidation.isValidCode(code) && !isLoading,
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
-                        shape = RoundedCornerShape(15.dp)
-                    ) { Text(if (isLoading) "Проверяем..." else "Подтвердить код", fontWeight = FontWeight.Bold) }
-                    Text(
-                        "Отправить код повторно",
-                        color = if (isLoading) TextMuted else Accent,
-                        fontSize = 12.sp,
+                        shape = RoundedCornerShape(15.dp)) {
+                        Text(if (isLoading) "Проверяем..." else "Подтвердить код", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Отправить код повторно", color = if (isLoading) TextMuted else Accent, fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                            .clickable(enabled = !isLoading) { requestOtp() }
-                            .padding(8.dp)
-                    )
-                    Text(
-                        "Изменить номер",
-                        color = if (isLoading) TextMuted else Accent,
-                        fontSize = 12.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).clickable(enabled = !isLoading) { requestOtp() }.padding(8.dp))
+                    Text("Изменить почту", color = if (isLoading) TextMuted else Accent, fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                            .clickable(enabled = !isLoading) { step = AuthStep.PHONE; code = ""; error = null; statusMessage = null }
-                            .padding(8.dp)
-                    )
+                        modifier = Modifier.align(Alignment.CenterHorizontally).clickable(enabled = !isLoading) {
+                            step = AuthStep.EMAIL; code = ""; error = null; statusMessage = null
+                        }.padding(8.dp))
                 }
                 AuthStep.REGISTER -> {
-                    Text("Как к тебе обращаться?", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Имя будет сохранено в аккаунте Sushi_Time и станет доступно после входа на другом устройстве.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it.take(60); error = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        enabled = !isLoading,
+                    Text("Заверши регистрацию", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text("Почта подтверждена. Добавь имя и контактный номер для связи по заказам.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("ПОДТВЕРЖДЁННАЯ ПОЧТА", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(email, color = TextPrimary, fontSize = 14.sp)
+                    OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
                         placeholder = { Text("Твоё имя", color = TextMuted) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
                             focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
-                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
-                            cursorColor = Accent
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor, cursorColor = Accent
+                        )
+                    )
+                    Text("ТЕЛЕФОН ДЛЯ СВЯЗИ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    OutlinedTextField(value = phone, onValueChange = { phone = AuthValidation.normalizePhone(it).take(16); error = null },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
+                        placeholder = { Text("+49 151 1234 5678", color = TextMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
+                            focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                            focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor, cursorColor = Accent
                         )
                     )
                     if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp)
-                    Button(
-                        onClick = ::saveProfile,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        enabled = AuthValidation.isValidName(name) && !isLoading,
+                    Button(onClick = ::saveProfile, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        enabled = AuthValidation.isValidName(name) && AuthValidation.isValidPhone(phone) && !isLoading,
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
-                        shape = RoundedCornerShape(15.dp)
-                    ) { Text(if (isLoading) "Сохраняем профиль..." else "Сохранить профиль", fontWeight = FontWeight.Bold) }
+                        shape = RoundedCornerShape(15.dp)) {
+                        Text(if (isLoading) "Сохраняем профиль..." else "Создать профиль", fontWeight = FontWeight.Bold)
+                    }
+                    Text("Телефон сохраняется только как контакт. SMS-подтверждение не требуется.",
+                        color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -2568,128 +2527,102 @@ private fun AuthFlowScreen(
 @Composable
 private fun ProfileEditScreen(
     initialName: String,
-    sessionPhone: String,
+    initialPhone: String,
+    sessionEmail: String,
     onBack: () -> Unit,
-    onSave: suspend (String) -> Unit,
+    onSave: suspend (String, String) -> Unit,
     onSignOut: suspend () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var name by remember(initialName) { mutableStateOf(initialName) }
+    var phone by remember(initialPhone) { mutableStateOf(initialPhone) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, enabled = !isLoading) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Назад", tint = TextPrimary)
             }
             Text("Редактирование профиля", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Spacer(Modifier.height(12.dp))
-            Text("Твоё имя", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Измени имя, которое отображается в приложении.", color = TextSecondary, fontSize = 13.sp)
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(60); error = null },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !isLoading,
-                label = { Text("Имя") },
+            Text("Твои данные", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("Имя и телефон для связи по заказам Sushi_Time.", color = TextSecondary, fontSize = 13.sp)
+            OutlinedTextField(value = name, onValueChange = { name = it.take(60); error = null },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading, label = { Text("Имя") },
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
                     focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor,
-                    cursorColor = Accent
+                    focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor, cursorColor = Accent
                 )
             )
             Surface(color = SurfaceColor, shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Подтверждённый телефон", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text(sessionPhone.ifBlank { "Телефон аккаунта" }, color = TextPrimary, fontSize = 13.sp)
-                    Text("Вход защищён одноразовым SMS-кодом. Имя профиля хранится в аккаунте Sushi_Time.", color = TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text("Подтверждённая почта", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(sessionEmail.ifBlank { "Почта аккаунта" }, color = TextPrimary, fontSize = 13.sp)
+                    Text("Вход защищён одноразовым кодом из письма.", color = TextMuted, fontSize = 10.sp, lineHeight = 15.sp)
                 }
             }
-            if (error != null) {
-                Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp, lineHeight = 16.sp)
-            }
-            Button(
-                onClick = {
-                    if (AuthValidation.isValidName(name) && !isLoading) {
-                        scope.launch {
-                            isLoading = true
-                            error = null
-                            try {
-                                onSave(name.trim())
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                error = "Не удалось сохранить имя в аккаунте. Проверь подключение и повтори."
-                            } finally {
-                                isLoading = false
-                            }
-                        }
+            OutlinedTextField(value = phone, onValueChange = { phone = AuthValidation.normalizePhone(it).take(16); error = null },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
+                label = { Text("Телефон для связи") }, placeholder = { Text("+49 151 1234 5678", color = TextMuted) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Accent, unfocusedBorderColor = Stroke,
+                    focusedTextColor = TextPrimary, unfocusedTextColor = TextPrimary,
+                    focusedContainerColor = SurfaceColor, unfocusedContainerColor = SurfaceColor, cursorColor = Accent
+                )
+            )
+            if (error != null) Text(error.orEmpty(), color = Color(0xFFEF4444), fontSize = 11.sp, lineHeight = 16.sp)
+            Button(onClick = {
+                if (AuthValidation.isValidName(name) && AuthValidation.isValidPhone(phone) && !isLoading) {
+                    scope.launch {
+                        isLoading = true; error = null
+                        try { onSave(name.trim(), AuthValidation.normalizePhone(phone)) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { error = "Не удалось сохранить данные профиля. Проверь подключение и повтори." }
+                        finally { isLoading = false }
                     }
-                },
-                enabled = AuthValidation.isValidName(name) && !isLoading,
+                }
+            }, enabled = AuthValidation.isValidName(name) && AuthValidation.isValidPhone(phone) && !isLoading,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background, disabledContainerColor = Elevated, disabledContentColor = TextMuted),
-                shape = RoundedCornerShape(15.dp)
-            ) { Text(if (isLoading) "Сохраняем..." else "Сохранить изменения", fontWeight = FontWeight.Bold) }
-            Button(
-                onClick = { showSignOutDialog = true },
-                enabled = !isLoading,
+                shape = RoundedCornerShape(15.dp)) {
+                Text(if (isLoading) "Сохраняем..." else "Сохранить изменения", fontWeight = FontWeight.Bold)
+            }
+            Button(onClick = { showSignOutDialog = true }, enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Elevated, contentColor = Color(0xFFEF7770)),
-                shape = RoundedCornerShape(15.dp)
-            ) { Text("Выйти из аккаунта", fontWeight = FontWeight.SemiBold) }
+                shape = RoundedCornerShape(15.dp)) { Text("Выйти из аккаунта", fontWeight = FontWeight.SemiBold) }
         }
     }
 
     if (showSignOutDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!isLoading) showSignOutDialog = false },
-            containerColor = Elevated,
+        AlertDialog(onDismissRequest = { if (!isLoading) showSignOutDialog = false }, containerColor = Elevated,
             title = { Text("Выйти из аккаунта?", color = TextPrimary) },
             text = { Text("Сессия на этом устройстве будет завершена. Корзина и избранное пока останутся локально на устройстве.", color = TextSecondary) },
             confirmButton = {
-                Button(
-                    enabled = !isLoading,
-                    onClick = {
-                        scope.launch {
-                            isLoading = true
-                            error = null
-                            try {
-                                onSignOut()
-                                showSignOutDialog = false
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                error = "Не удалось завершить сеанс. Проверь подключение и повтори."
-                            } finally {
-                                isLoading = false
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
-                ) { Text(if (isLoading) "Выходим..." else "Выйти") }
+                Button(enabled = !isLoading, onClick = {
+                    scope.launch {
+                        isLoading = true; error = null
+                        try { onSignOut(); showSignOutDialog = false }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { error = "Не удалось завершить сеанс. Проверь подключение и повтори." }
+                        finally { isLoading = false }
+                    }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)) {
+                    Text(if (isLoading) "Выходим..." else "Выйти")
+                }
             },
             dismissButton = {
-                Button(
-                    enabled = !isLoading,
-                    onClick = { showSignOutDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = SurfaceColor, contentColor = TextPrimary)
-                ) {
-                    Text("Отмена")
-                }
+                Button(enabled = !isLoading, onClick = { showSignOutDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = SurfaceColor, contentColor = TextPrimary)) { Text("Отмена") }
             }
         )
     }

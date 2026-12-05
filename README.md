@@ -17,7 +17,7 @@
 ## Android-приложение
 - Kotlin + Jetpack Compose.
 - Min SDK 26, compile SDK 37.1, target SDK 36.
-- Текущая версия разработки: 0.4.6 (versionCode 12); SMS-вход подключён через Supabase Auth.
+- Текущая версия разработки: 0.4.7 (versionCode 13); вход и регистрация по одноразовому email-коду через Supabase Auth.
 - Нижняя навигация: Главная / Меню / Корзина / Заказы / Профиль.
 - Каталог: категории, поиск, сортировка по популярности/цене/названию через одну верхнюю кнопку фильтров; дублирующий переключатель сортировки над списком блюд убран.
 - В карточках меню после первого добавления блюда появляется общий счётчик `− / количество / +`; он синхронизирован с главной, экраном блюда и корзиной. При уменьшении до нуля возвращается кнопка `+`.
@@ -28,19 +28,20 @@
 - Комментарий к заказу сохраняется локально; контактные данные и адрес находятся только в текущем сеансе. Стоимость доставки не выдумывается и остаётся к уточнению по адресу.
 - На главной в карточках популярных блюд отображается счётчик количества с кнопками уменьшения и увеличения; количество синхронизировано с меню и корзиной.
 - Главный экран содержит слайдер из четырёх промо-карточек: автопрокрутка раз в 5 секунд, ручной свайп, плавное затухание и появление карточек, индикатор страниц и переход в соответствующую категорию меню.
-- Профиль: локальный демонстрационный onboarding по номеру телефона, проверка тестового кода, создание/редактирование имени и выход.
+- Профиль: вход и регистрация по коду из электронной почты; телефон хранится в профиле как контакт для заказов.
 - Inter / Manrope и шесть демонстрационных WebP-референсов включены в приложение.
 - Подготовлен Supabase Android client: Auth (PKCE), PostgREST и Storage. URL и Publishable Key передаются в BuildConfig из GitHub Actions Secrets или локального `local.properties`; реальные данные приложения пока не переключены с локальных репозиториев.
 
 ## Текущий статус авторизации
-Экранный поток работает только локально для проверки UX:
-- SMS не отправляется.
-- Тестовый код: `000000`.
-- Имя профиля сохраняется на устройстве.
-- Телефон не сохраняется в SharedPreferences.
-- Нет настоящей регистрации, серверной сессии, защиты от повторного использования кода или синхронизации между устройствами.
 
-**Не использовать демо-проверку кода для реальной авторизации.** Для production нужно подключить backend и SMS-провайдера, а также серверные ограничения частоты, срока действия и одноразовости OTP.
+- Вход и регистрация выполняются через шестизначный одноразовый код из письма Supabase Auth.
+- Почта подтверждается до создания профиля.
+- Имя и контактный телефон сохраняются в `public.profiles` и доступны после следующего входа.
+- Телефон не используется как фактор входа; SMS-провайдер не требуется.
+- Для отправки писем на любые адреса проекту нужен собственный SMTP-сервер. Встроенная отправка Supabase подходит только для тестов на адреса участников организации.
+- Корзина и избранное пока остаются локальными; checkout не отправляет реальные заказы и не принимает оплату.
+
+См. [настройку email OTP](design-reference/backend/supabase-email-auth.md).
 
 ## Сборка
 Откройте проект в Android Studio или выполните:
@@ -54,7 +55,7 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 GitHub Actions собирает APK на push в `main` и `feature/**`, а также по ручному запуску. Debug APK публикуется как workflow artifact.
 
 ## Важно
-Каталог и цены демонстрационные. Реальные меню, backend, SMS, авторизация, серверные адреса, отправка заказов, платёжный провайдер, тарифы доставки и push-уведомления пока не подключены. Форма заказа выполняет только локальную проверку и не отправляет заказ ресторану. Не использовать приложение для приёма реальных заказов до подключения backend и утверждения правил Sushi_Time.
+Каталог и цены демонстрационные. Реальные меню, отправка заказов, платёжный провайдер, тарифы доставки и push-уведомления пока не подключены. Форма заказа выполняет только локальную проверку и не отправляет заказ ресторану. Не использовать приложение для приёма реальных заказов до подключения backend и утверждения правил Sushi_Time.
 
 
 ## Backend status — 0.4.5
@@ -62,13 +63,10 @@ GitHub Actions собирает APK на push в `main` и `feature/**`, а та
 The app can load its public menu catalog (categories and available products) from the separate Sushi_Time Supabase project. When remote configuration is absent or the network request fails, the bundled local catalog remains available. Cart, favorites, demo profile, and checkout review remain local until real phone authentication and account-scoped synchronization are implemented. The current checkout review does not submit an order or process payment.
 
 
-## Phone authentication — 0.4.6
+## Email authentication — 0.4.7
 
-- Phone sign-in uses Supabase Auth SMS OTP (six-digit code); the fixed demo code has been removed.
-- Verified users receive a persisted Supabase session. The app restores it on the next launch.
-- Profile display names are stored in public.profiles and protected by the existing auth.uid()-based RLS policies.
-- SMS delivery is controlled by the separate Sushi_Time Supabase project's Auth phone-provider settings. A supported SMS provider must be configured in the Supabase Dashboard before real SMS delivery can work.
-- Cart and favorites remain device-local in this version. Cloud synchronization and account-scoped cart/favorites are the next step.
-- Checkout still reviews a draft only; it does not submit a real order or process payment.
-
-See [Supabase phone auth setup](design-reference/backend/supabase-phone-auth.md).
+- Supabase Auth sends a six-digit OTP to the user's email address.
+- The email is verified before a profile is created.
+- The profile stores a display name and an unverified contact phone number for order communication.
+- SMS authentication is no longer used.
+- Configure a custom SMTP provider and an OTP email template before inviting users outside the Supabase organization team.
