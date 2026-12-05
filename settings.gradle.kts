@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Sushi_Time"
-include(":app")
+include(":app", ":admin")
