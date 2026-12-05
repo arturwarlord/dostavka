@@ -108,6 +108,10 @@ import com.sushitime.app.data.FulfillmentMethod
 import com.sushitime.app.data.OrderDraft
 import com.sushitime.app.data.OrderDraftValidation
 import com.sushitime.app.data.PaymentPreference
+import com.sushitime.app.data.remote.CatalogRepository
+import com.sushitime.app.data.remote.SupabaseClientProvider
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 
 private val Background = Color(0xFF0D0D0F)
 private val SurfaceColor = Color(0xFF1B1B1F)
@@ -147,6 +151,31 @@ private fun SushiTimeApp() {
     var showAuthFlow by remember { mutableStateOf(false) }
     var showProfileEditor by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf("Все") }
+    var menuProducts by remember { mutableStateOf(MenuRepository.products) }
+    var menuCategories by remember { mutableStateOf(MenuRepository.categories) }
+    var catalogFromServer by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (SupabaseClientProvider.isConfigured) {
+            try {
+                val catalog = CatalogRepository(SupabaseClientProvider.client).loadCatalog()
+                if (catalog.products.isNotEmpty()) {
+                    menuProducts = catalog.products
+                    menuCategories = catalog.categories
+                    catalogFromServer = true
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(
+                    "SushiTimeCatalog",
+                    "Remote catalog unavailable; keeping bundled catalog.",
+                    error
+                )
+            }
+        }
+    }
+
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("sushi_time_local_v1", android.content.Context.MODE_PRIVATE)
@@ -199,7 +228,7 @@ private fun SushiTimeApp() {
     }
 
     val cartCount = cart.values.sum()
-    val cartItems = MenuRepository.products.mapNotNull { food ->
+    val cartItems = menuProducts.mapNotNull { food ->
         val quantity = cart[food.id] ?: 0
         if (quantity > 0) food to quantity else null
     }
@@ -262,6 +291,7 @@ private fun SushiTimeApp() {
                         }
                     )
                     showFavorites -> FavoritesScreen(
+                        products = menuProducts,
                         favorites = favorites,
                         cart = cart,
                         onBack = { showFavorites = false },
@@ -323,6 +353,8 @@ private fun SushiTimeApp() {
                         onBack = { showCheckout = false }
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
+                        products = menuProducts,
+                        catalogFromServer = catalogFromServer,
                         cartCount = cartCount,
                         cart = cart,
                         favorites = favorites,
@@ -343,6 +375,8 @@ private fun SushiTimeApp() {
                         onNotifications = { selectedTab = AppTab.Orders }
                     )
                     selectedTab == AppTab.Menu -> MenuScreen(
+                        products = menuProducts,
+                        categories = menuCategories,
                         initialCategory = selectedCategory,
                         favorites = favorites,
                         cart = cart,
@@ -494,6 +528,8 @@ private fun BrandHeader(onNotifications: () -> Unit) {
 
 @Composable
 private fun HomeScreen(
+    products: List<Food>,
+    catalogFromServer: Boolean,
     cartCount: Int,
     cart: Map<String, Int>,
     favorites: List<String>,
@@ -561,7 +597,7 @@ private fun HomeScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(MenuRepository.products.take(4), key = { it.id }) { food ->
+                items(products.take(4), key = { it.id }) { food ->
                     CompactProductCard(
                         food = food,
                         isFavorite = favorites.contains(food.id),
@@ -584,7 +620,11 @@ private fun HomeScreen(
                     Icon(Icons.Filled.Info, contentDescription = null, tint = Accent)
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        "Демо-меню: цены и состав блюд пока условные.",
+                        if (catalogFromServer) {
+                            "Каталог загружен из Supabase. Демо-цены ещё требуют подтверждения."
+                        } else {
+                            "Демо-меню: цены и состав блюд пока условные."
+                        },
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -1030,6 +1070,8 @@ private fun CategoryPill(label: String, selected: Boolean, onClick: () -> Unit) 
 
 @Composable
 private fun MenuScreen(
+    products: List<Food>,
+    categories: List<String>,
     initialCategory: String,
     favorites: List<String>,
     cart: Map<String, Int>,
@@ -1044,7 +1086,7 @@ private fun MenuScreen(
     var sortOrder by remember { mutableStateOf(MenuSortOrder.POPULAR) }
     var showSortDialog by remember { mutableStateOf(false) }
 
-    val filteredProducts = MenuRepository.products.filter { food ->
+    val filteredProducts = products.filter { food ->
         val matchesCategory = category == "Все" || food.category == category
         val matchesQuery = food.name.contains(query, ignoreCase = true) ||
             food.description.contains(query, ignoreCase = true)
@@ -1096,7 +1138,7 @@ private fun MenuScreen(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(MenuRepository.categories) { item ->
+            items(categories) { item ->
                 CategoryPill(item, item == category) {
                     category = item
                     onCategory(item)
@@ -1194,6 +1236,7 @@ private fun MenuScreen(
 
 @Composable
 private fun FavoritesScreen(
+    products: List<Food>,
     favorites: List<String>,
     cart: Map<String, Int>,
     onBack: () -> Unit,
@@ -1203,7 +1246,7 @@ private fun FavoritesScreen(
     onAdd: (Food) -> Unit,
     onRemove: (Food) -> Unit
 ) {
-    val favoriteProducts = MenuRepository.products.filter { favorites.contains(it.id) }
+    val favoriteProducts = products.filter { favorites.contains(it.id) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -2178,9 +2221,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.4.4",
+            subtitle = "Sushi_Time · версия 0.4.5",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.4.4 — добавлена базовая интеграция Supabase: клиент Auth, PostgREST и Storage, конфигурация из GitHub Secrets. Данные приложения пока остаются локальными до настройки отдельного проекта, базы и политик RLS.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.4.5 — каталог блюд загружается из отдельного проекта Supabase с локальным резервом при отсутствии сети. Корзина, избранное, демо-профиль и проверка заказа пока работают локально; реальные SMS и отправка заказа ещё не подключены.") }
         )
 
         Spacer(Modifier.height(14.dp))
