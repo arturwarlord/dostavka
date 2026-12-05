@@ -17,7 +17,7 @@
 ## Android-приложение
 - Kotlin + Jetpack Compose.
 - Min SDK 26, compile SDK 37.1, target SDK 36.
-- Текущая версия разработки: 0.4.5 (versionCode 11); пользовательская рабочая база остаётся 0.4.3 до проверки APK.
+- Текущая версия разработки: 0.4.6 (versionCode 12); SMS-вход подключён через Supabase Auth.
 - Нижняя навигация: Главная / Меню / Корзина / Заказы / Профиль.
 - Каталог: категории, поиск, сортировка по популярности/цене/названию через одну верхнюю кнопку фильтров; дублирующий переключатель сортировки над списком блюд убран.
 - В карточках меню после первого добавления блюда появляется общий счётчик `− / количество / +`; он синхронизирован с главной, экраном блюда и корзиной. При уменьшении до нуля возвращается кнопка `+`.
@@ -60,3 +60,15 @@ GitHub Actions собирает APK на push в `main` и `feature/**`, а та
 ## Backend status — 0.4.5
 
 The app can load its public menu catalog (categories and available products) from the separate Sushi_Time Supabase project. When remote configuration is absent or the network request fails, the bundled local catalog remains available. Cart, favorites, demo profile, and checkout review remain local until real phone authentication and account-scoped synchronization are implemented. The current checkout review does not submit an order or process payment.
+
+
+## Phone authentication — 0.4.6
+
+- Phone sign-in uses Supabase Auth SMS OTP (six-digit code); the fixed demo code has been removed.
+- Verified users receive a persisted Supabase session. The app restores it on the next launch.
+- Profile display names are stored in public.profiles and protected by the existing auth.uid()-based RLS policies.
+- SMS delivery is controlled by the separate Sushi_Time Supabase project's Auth phone-provider settings. A supported SMS provider must be configured in the Supabase Dashboard before real SMS delivery can work.
+- Cart and favorites remain device-local in this version. Cloud synchronization and account-scoped cart/favorites are the next step.
+- Checkout still reviews a draft only; it does not submit a real order or process payment.
+
+See [Supabase phone auth setup](design-reference/backend/supabase-phone-auth.md).
