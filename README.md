@@ -70,3 +70,10 @@ The app can load its public menu catalog (categories and available products) fro
 - The profile stores a display name and an unverified contact phone number for order communication.
 - SMS authentication is no longer used.
 - Configure a custom SMTP provider and an OTP email template before inviting users outside the Supabase organization team.
+
+
+## Sushi_Time Admin — отдельное приложение
+
+В репозитории есть второй Android-модуль `:admin` с отдельным package/applicationId `com.sushitime.admin`. Он использует тот же Supabase-проект, но отдельную зашифрованную сессию. Первая версия включает email OTP с проверкой серверной роли, очередь заказов, изменение статусов, управление товарами и категориями. Инструкция по созданию владельца и выдаче ролей: [Sushi_Time Admin](design-reference/admin-app.md).
+
+GitHub Actions собирает два APK: клиентский `app-debug.apk` и админский `admin-debug.apk`. Пока клиентский checkout остаётся локальным, админская очередь не получит реальные заказы; серверную отправку заказа необходимо подключить следующим этапом.
