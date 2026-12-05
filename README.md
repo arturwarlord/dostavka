@@ -17,7 +17,7 @@
 ## Android-приложение
 - Kotlin + Jetpack Compose.
 - Min SDK 26, compile SDK 37.1, target SDK 36.
-- Текущая версия прототипа: 0.4.4 (versionCode 10).
+- Текущая версия разработки: 0.4.5 (versionCode 11); пользовательская рабочая база остаётся 0.4.3 до проверки APK.
 - Нижняя навигация: Главная / Меню / Корзина / Заказы / Профиль.
 - Каталог: категории, поиск, сортировка по популярности/цене/названию через одну верхнюю кнопку фильтров; дублирующий переключатель сортировки над списком блюд убран.
 - В карточках меню после первого добавления блюда появляется общий счётчик `− / количество / +`; он синхронизирован с главной, экраном блюда и корзиной. При уменьшении до нуля возвращается кнопка `+`.
@@ -55,3 +55,8 @@ GitHub Actions собирает APK на push в `main` и `feature/**`, а та
 
 ## Важно
 Каталог и цены демонстрационные. Реальные меню, backend, SMS, авторизация, серверные адреса, отправка заказов, платёжный провайдер, тарифы доставки и push-уведомления пока не подключены. Форма заказа выполняет только локальную проверку и не отправляет заказ ресторану. Не использовать приложение для приёма реальных заказов до подключения backend и утверждения правил Sushi_Time.
+
+
+## Backend status — 0.4.5
+
+The app can load its public menu catalog (categories and available products) from the separate Sushi_Time Supabase project. When remote configuration is absent or the network request fails, the bundled local catalog remains available. Cart, favorites, demo profile, and checkout review remain local until real phone authentication and account-scoped synchronization are implemented. The current checkout review does not submit an order or process payment.
