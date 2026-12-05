@@ -2178,9 +2178,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.4.3",
+            subtitle = "Sushi_Time · версия 0.4.4",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.4.3 — в карточках меню добавлено управление количеством блюд прямо в списке: минус, текущее количество и плюс. Счётчик синхронизирован с главной и корзиной. Также доступны локальное оформление заказа и плавный промо-слайдер. Реальная отправка заказа и оплата пока не подключены.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.4.4 — добавлена базовая интеграция Supabase: клиент Auth, PostgREST и Storage, конфигурация из GitHub Secrets. Данные приложения пока остаются локальными до настройки отдельного проекта, базы и политик RLS.") }
         )
 
         Spacer(Modifier.height(14.dp))
