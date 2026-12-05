@@ -1,8 +1,6 @@
 package com.sushitime.app.data
 
 object AuthValidation {
-    const val DEMO_CODE = "000000"
-
     fun normalizePhone(value: String): String {
         val trimmed = value.trim()
         val hasLeadingPlus = trimmed.startsWith("+")
@@ -14,6 +12,14 @@ object AuthValidation {
         val normalized = normalizePhone(value)
         val digits = normalized.filter(Char::isDigit)
         return normalized.startsWith("+") && digits.length in 10..15
+    }
+
+    fun normalizeEmail(value: String): String = value.trim().lowercase()
+
+    fun isValidEmail(value: String): Boolean {
+        val email = normalizeEmail(value)
+        return email.length <= 254 &&
+            Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$").matches(email)
     }
 
     fun isValidCode(value: String): Boolean =

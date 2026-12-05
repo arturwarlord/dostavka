@@ -1,5 +1,6 @@
 package com.sushitime.app.data.remote
 
+import android.content.Context
 import com.sushitime.app.BuildConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -15,6 +16,18 @@ import io.github.jan.supabase.storage.Storage
  * still be protected by Row Level Security; never put a service-role/secret key here.
  */
 object SupabaseClientProvider {
+    @Volatile
+    private var applicationContext: Context? = null
+
+    /**
+     * Must be called from Application/Activity before first access to [client].
+     * Only the application context is retained.
+     */
+    @Synchronized
+    fun initialize(context: Context) {
+        applicationContext = context.applicationContext
+    }
+
     val isConfigured: Boolean
         get() = isValidSupabaseClientConfiguration(
             projectUrl = BuildConfig.SUPABASE_URL,
@@ -26,12 +39,19 @@ object SupabaseClientProvider {
             "Supabase is not configured. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the build environment."
         }
 
+        val appContext = checkNotNull(applicationContext) {
+            "Call SupabaseClientProvider.initialize(context) before accessing the Supabase client."
+        }
+        val authStorage = EncryptedAuthStorage(appContext)
+
         createSupabaseClient(
             supabaseUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/'),
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
         ) {
             install(Auth) {
                 flowType = FlowType.PKCE
+                sessionManager = authStorage
+                codeVerifierCache = authStorage
             }
             install(Postgrest)
             install(Storage)
