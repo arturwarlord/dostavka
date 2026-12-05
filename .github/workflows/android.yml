@@ -37,7 +37,29 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager --install "platforms;android-37.1" "build-tools;37.0.0"
 
+      - name: Validate Supabase build secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_URL" ]]; then
+            echo "::error::Missing GitHub Actions secret SUPABASE_URL."
+            exit 1
+          fi
+          if [[ "$SUPABASE_URL" != https://*.supabase.co* ]]; then
+            echo "::error::SUPABASE_URL must be an HTTPS Supabase project URL."
+            exit 1
+          fi
+          if [[ "$SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+            echo "::error::SUPABASE_PUBLISHABLE_KEY must contain a Supabase publishable key."
+            exit 1
+          fi
+          echo "Supabase URL and publishable-key secrets are present. Values are redacted."
+
       - name: Build and run unit tests
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
