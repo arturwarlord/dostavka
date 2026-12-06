@@ -230,12 +230,12 @@ private fun AdminLoginScreen(
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = code,
-                onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
+                onValueChange = { code = it.filter(Char::isDigit).take(12); error = null },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = !loading,
                 label = { Text("Код из письма") },
-                placeholder = { Text("123456") },
+                placeholder = { Text("Код из письма") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 shape = RoundedCornerShape(14.dp)
             )
@@ -262,7 +262,7 @@ private fun AdminLoginScreen(
                             codeSent = true
                             note = "Код отправлен на ${email.trim().lowercase()}."
                         } else {
-                            require(code.length == 6) { "Введи шестизначный код." }
+                            require(code.length in 6..12) { "Введи код из письма полностью (от 6 до 12 цифр)." }
                             backend.repository.verifyEmailCode(email, code)
                             val membership = backend.repository.loadMembership()
                             if (membership == null || !membership.isActive) {
@@ -280,7 +280,7 @@ private fun AdminLoginScreen(
                     }
                 }
             },
-            enabled = !loading && (if (codeSent) code.length == 6 else isValidEmail(email)),
+            enabled = !loading && (if (codeSent) code.length in 6..12 else isValidEmail(email)),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Bg),
             shape = RoundedCornerShape(14.dp)
