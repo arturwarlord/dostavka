@@ -2512,10 +2512,10 @@ private fun AuthFlowScreen(
                 }
                 AuthStep.CODE -> {
                     Text("Проверь почту", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Введи шестизначный код из письма, отправленного на $email.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
+                    Text("Введи код из письма, отправленного на $email.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(12); error = null },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
-                        placeholder = { Text("123456", color = TextMuted) },
+                        placeholder = { Text("Код из письма", color = TextMuted) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
