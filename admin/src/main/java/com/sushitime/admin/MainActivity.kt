@@ -262,8 +262,8 @@ private fun AdminDebugLoginScreen(
         Text("Панель управления", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Text("Вход администратора", color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-        if (hasSession && email.isNotBlank()) {
-            Text("Защищённая сессия: $email", color = Green, fontSize = 11.sp)
+        if (hasSession) {
+            Text("Устройство активировано", color = Green, fontSize = 11.sp)
         }
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
