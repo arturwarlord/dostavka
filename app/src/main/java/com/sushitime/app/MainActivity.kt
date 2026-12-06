@@ -2955,9 +2955,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.4.7",
+            subtitle = "Sushi_Time · версия 0.4.10",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.4.7 — вход и регистрация по одноразовому коду из электронной почты через Supabase Auth. Телефон хранится как контакт для заказов.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.4.10 — вход и регистрация по одноразовому коду из электронной почты через Supabase Auth. Телефон хранится как контакт для заказов.") }
         )
 
         Spacer(Modifier.height(14.dp))
