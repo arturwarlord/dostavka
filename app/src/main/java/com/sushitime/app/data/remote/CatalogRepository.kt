@@ -3,6 +3,7 @@ package com.sushitime.app.data.remote
 import com.sushitime.app.data.Food
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -53,13 +54,16 @@ class CatalogRepository(
             .select()
             .decodeList<CatalogProductDto>()
 
-        return mapCatalog(categories, products)
+        return mapCatalog(categories, products) { path ->
+            supabaseClient.storage["sushi-product-images"].publicUrl(path)
+        }
     }
 }
 
 internal fun mapCatalog(
     categories: List<CatalogCategoryDto>,
-    products: List<CatalogProductDto>
+    products: List<CatalogProductDto>,
+    imageUrlResolver: (String) -> String = { it }
 ): CatalogSnapshot {
     val activeCategories = categories
         .filter { it.isActive }
@@ -96,7 +100,8 @@ internal fun mapCatalog(
             price = rubles.toInt(),
             weight = product.weightLabel,
             pieces = product.portionLabel,
-            emoji = product.emoji
+            emoji = product.emoji,
+            imageUrl = product.imageStoragePath?.takeIf { it.isNotBlank() }?.let(imageUrlResolver)
         )
     }
 

@@ -8,7 +8,8 @@ data class Food(
     val price: Int,
     val weight: String,
     val pieces: String,
-    val emoji: String
+    val emoji: String,
+    val imageUrl: String? = null
 )
 
 enum class MenuSortOrder(val label: String) {

@@ -1,6 +1,9 @@
 package com.sushitime.app
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
@@ -73,6 +76,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,17 +84,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -100,6 +108,7 @@ import com.sushitime.app.ui.theme.ManropeFamily
 import com.sushitime.app.ui.theme.SushiTypography
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sushitime.app.data.AuthValidation
@@ -113,9 +122,16 @@ import com.sushitime.app.data.PaymentPreference
 import com.sushitime.app.data.remote.AuthRepository
 import com.sushitime.app.data.remote.AuthProfile
 import com.sushitime.app.data.remote.CatalogRepository
+import com.sushitime.app.data.remote.OrderRepository
+import com.sushitime.app.data.remote.CustomerOrder
+import com.sushitime.app.data.remote.CustomerOrderItem
 import com.sushitime.app.data.remote.SupabaseClientProvider
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import java.util.UUID
+import java.text.NumberFormat
+import java.util.Locale
+import java.net.URL
 
 private val Background = Color(0xFF0D0D0F)
 private val SurfaceColor = Color(0xFF1B1B1F)
@@ -181,6 +197,33 @@ private fun SushiTimeApp() {
         }
     }
 
+    // Refresh the server catalog whenever the customer opens the Menu tab, then
+    // keep it current while the tab remains visible. Admin changes therefore
+    // reach already-open customer apps without requiring a force-close.
+    LaunchedEffect(selectedTab) {
+        if (SupabaseClientProvider.isConfigured && selectedTab == AppTab.Menu) {
+            while (true) {
+                try {
+                    val catalog = CatalogRepository(SupabaseClientProvider.client).loadCatalog()
+                    if (catalog.products.isNotEmpty()) {
+                        menuProducts = catalog.products
+                        menuCategories = catalog.categories
+                        catalogFromServer = true
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(
+                        "SushiTimeCatalog",
+                        "Could not refresh the customer catalog.",
+                        error
+                    )
+                }
+                delay(30_000)
+            }
+        }
+    }
+
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("sushi_time_local_v1", android.content.Context.MODE_PRIVATE)
@@ -192,12 +235,21 @@ private fun SushiTimeApp() {
             null
         }
     }
+    val orderRepository = remember {
+        if (SupabaseClientProvider.isConfigured) {
+            OrderRepository(SupabaseClientProvider.client)
+        } else {
+            null
+        }
+    }
     var isAuthenticated by remember { mutableStateOf(false) }
     var authReady by remember { mutableStateOf(false) }
     var authenticatedUserId by remember { mutableStateOf<String?>(null) }
     var profileName by remember { mutableStateOf("") }
     var sessionPhone by remember { mutableStateOf("") }
     var sessionEmail by remember { mutableStateOf("") }
+    var customerOrders by remember { mutableStateOf<List<CustomerOrder>>(emptyList()) }
+    val appScope = rememberCoroutineScope()
 
     LaunchedEffect(authRepository) {
         try {
@@ -230,6 +282,23 @@ private fun SushiTimeApp() {
             authReady = true
         }
     }
+    LaunchedEffect(authReady, isAuthenticated, orderRepository) {
+        if (!authReady || !isAuthenticated || orderRepository == null) {
+            customerOrders = emptyList()
+            return@LaunchedEffect
+        }
+        while (true) {
+            try {
+                customerOrders = orderRepository.loadMyOrders()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("SushiTimeOrders", "Could not refresh customer orders.", error)
+            }
+            delay(15_000)
+        }
+    }
+
     var orderDraft by remember {
         mutableStateOf(
             OrderDraft(
@@ -410,11 +479,38 @@ private fun SushiTimeApp() {
                         total = cartTotal,
                         draft = orderDraft,
                         onDraftChange = onOrderDraftChange,
-                        onBack = { showCheckout = false }
+                        isAuthenticated = isAuthenticated,
+                        onSignIn = { showAuthFlow = true },
+                        onSubmit = { requestId, draft, items ->
+                            val repository = orderRepository
+                                ?: error("Подключение к серверу недоступно.")
+                            repository.createOrder(requestId, draft, items)
+                        },
+                        onOrderSubmitted = { _ ->
+                            cart.clear()
+                            orderDraft = OrderDraft()
+                            preferences.edit().remove("order_comment").apply()
+                            appScope.launch {
+                                try {
+                                    customerOrders = orderRepository?.loadMyOrders().orEmpty()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    Log.w("SushiTimeOrders", "Could not refresh orders after checkout.", error)
+                                }
+                            }
+                        },
+                        onBack = { showCheckout = false },
+                        onGoHome = {
+                            showCheckout = false
+                            selectedTab = AppTab.Home
+                        }
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
                         products = menuProducts,
                         catalogFromServer = catalogFromServer,
+                        activeOrder = customerOrders.firstOrNull { it.status != "completed" && it.status != "cancelled" },
+                        onOrderTrackingClick = { selectedTab = AppTab.Orders },
                         cartCount = cartCount,
                         cart = cart,
                         favorites = favorites,
@@ -477,7 +573,12 @@ private fun SushiTimeApp() {
                             preferences.edit().remove("order_comment").apply()
                         }
                     )
-                    selectedTab == AppTab.Orders -> OrdersScreen()
+                    selectedTab == AppTab.Orders -> OrdersScreen(
+                        isAuthenticated = isAuthenticated,
+                        authReady = authReady,
+                        repository = orderRepository,
+                        onSignIn = { showAuthFlow = true }
+                    )
                     selectedTab == AppTab.Profile -> ProfileScreen(
                         favoriteCount = favorites.size,
                         isAuthenticated = isAuthenticated,
@@ -593,6 +694,8 @@ private fun BrandHeader(onNotifications: () -> Unit) {
 private fun HomeScreen(
     products: List<Food>,
     catalogFromServer: Boolean,
+    activeOrder: CustomerOrder?,
+    onOrderTrackingClick: () -> Unit,
     cartCount: Int,
     cart: Map<String, Int>,
     favorites: List<String>,
@@ -627,6 +730,14 @@ private fun HomeScreen(
                     Text("Выберите адрес доставки", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextSecondary)
+            }
+        }
+        if (activeOrder != null) {
+            item {
+                ActiveOrderHomeCard(
+                    order = activeOrder,
+                    onClick = onOrderTrackingClick
+                )
             }
         }
         item {
@@ -693,6 +804,67 @@ private fun HomeScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ActiveOrderHomeCard(
+    order: CustomerOrder,
+    onClick: () -> Unit
+) {
+    val stages = if (order.fulfillmentMethod == "delivery") {
+        listOf("pending", "confirmed", "preparing", "ready", "delivering")
+    } else {
+        listOf("pending", "confirmed", "preparing", "ready")
+    }
+    val currentStage = stages.indexOf(order.status).coerceAtLeast(0)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.35f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("ВАШ ЗАКАЗ", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(
+                        "#${order.id.take(8).uppercase()}",
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                CustomerOrderStatus(status = order.status)
+                Spacer(Modifier.width(5.dp))
+                Icon(Icons.Filled.ArrowForward, contentDescription = "Отследить заказ", tint = Accent, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                customerOrderStatusDescription(order),
+                color = TextSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                stages.forEachIndexed { index, _ ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(if (index <= currentStage) Accent else Stroke)
+                    )
+                }
+            }
+            Text("Нажмите, чтобы открыть отслеживание", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -961,8 +1133,36 @@ private fun CategoryTile(label: String, emoji: String, onClick: () -> Unit) {
     }
 }
 
+private object FoodArtworkCache {
+    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    operator fun get(url: String): Bitmap? = cache.get(url)
+    fun put(url: String, bitmap: Bitmap) { cache.put(url, bitmap) }
+}
+
 @Composable
 private fun FoodArtwork(food: Food, modifier: Modifier = Modifier, large: Boolean = false) {
+    val remoteBitmap by produceState<Bitmap?>(initialValue = food.imageUrl?.let { FoodArtworkCache[it] }, food.imageUrl) {
+        val url = food.imageUrl
+        if (!url.isNullOrBlank() && value == null) {
+            value = withContext(Dispatchers.IO) {
+                try {
+                    FoodArtworkCache[url] ?: (URL(url).openConnection().apply {
+                        connectTimeout = 10_000
+                        readTimeout = 15_000
+                        useCaches = true
+                    }).getInputStream().use { stream ->
+                        BitmapFactory.decodeStream(stream)?.also { FoodArtworkCache.put(url, it) }
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+    }
+
     val imageRes = when (food.id) {
         "philadelphia" -> R.drawable.food_philadelphia
         "dragon" -> R.drawable.food_dragon
@@ -973,35 +1173,34 @@ private fun FoodArtwork(food: Food, modifier: Modifier = Modifier, large: Boolea
         else -> 0
     }
 
-    if (imageRes != 0) {
-        Image(
-            painter = painterResource(imageRes),
-            contentDescription = food.name,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.clip(RoundedCornerShape(14.dp))
-        )
-    } else {
-        Box(
-            modifier = modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF6B3521),
-                            Color(0xFF2B201D),
-                            Color(0xFF171719)
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(if (large) 105.dp else 64.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0x66FF8C45), Color.Transparent)))
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF6B3521), Color(0xFF2B201D), Color(0xFF171719))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (imageRes != 0) {
+            Image(
+                painter = painterResource(imageRes),
+                contentDescription = food.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
+        } else {
             Text(food.emoji, fontSize = if (large) 62.sp else 37.sp)
+        }
+
+        if (remoteBitmap != null) {
+            Image(
+                bitmap = remoteBitmap!!.asImageBitmap(),
+                contentDescription = food.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -1807,11 +2006,20 @@ private fun CheckoutScreen(
     total: Int,
     draft: OrderDraft,
     onDraftChange: (OrderDraft) -> Unit,
-    onBack: () -> Unit
+    isAuthenticated: Boolean,
+    onSignIn: () -> Unit,
+    onSubmit: suspend (requestId: String, draft: OrderDraft, items: List<Pair<Food, Int>>) -> String,
+    onOrderSubmitted: (String) -> Unit,
+    onBack: () -> Unit,
+    onGoHome: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var showValidationErrors by remember { mutableStateOf(false) }
     var showReviewDialog by remember { mutableStateOf(false) }
-    var showDemoNotice by remember { mutableStateOf(false) }
+    var submitting by remember { mutableStateOf(false) }
+    var submitError by remember { mutableStateOf<String?>(null) }
+    var createdOrderId by remember { mutableStateOf<String?>(null) }
+    var requestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     val validationMessage = OrderDraftValidation.validationMessage(draft)
     val itemCount = items.sumOf { it.second }
 
@@ -1941,10 +2149,20 @@ private fun CheckoutScreen(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { onDraftChange(draft.copy(paymentPreference = PaymentPreference.CARD_ON_RECEIPT)) }
             )
-            DemoNotice(
-                "Пока демонстрационное оформление",
-                "Выбор способа оплаты сохраняется только в форме. Оплата, расписание кухни и отправка заказа подключаются вместе с backend Sushi_Time."
-            )
+            if (!isAuthenticated) {
+                Surface(color = SurfaceColor, shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Войди, чтобы отправить заказ", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                        Text("Заказы привязываются к аккаунту. Вход подтверждается кодом из электронной почты.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Button(
+                            onClick = onSignIn,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text("Войти по почте") }
+                    }
+                }
+            }
 
             if (showValidationErrors && validationMessage != null) {
                 Text(
@@ -1953,6 +2171,9 @@ private fun CheckoutScreen(
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
+            }
+            if (submitError != null) {
+                Text(submitError.orEmpty(), color = Color(0xFFEF7770), fontSize = 12.sp, lineHeight = 17.sp)
             }
 
             Surface(color = SurfaceColor, shape = RoundedCornerShape(16.dp)) {
@@ -1995,20 +2216,27 @@ private fun CheckoutScreen(
             ) {
                 Button(
                     onClick = {
+                        submitError = null
                         showValidationErrors = true
-                        if (OrderDraftValidation.canReview(draft)) showReviewDialog = true
+                        when {
+                            !isAuthenticated -> onSignIn()
+                            OrderDraftValidation.canReview(draft) && items.isNotEmpty() -> showReviewDialog = true
+                        }
                     },
+                    enabled = !submitting && items.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Accent,
-                        contentColor = Background
+                        contentColor = Background,
+                        disabledContainerColor = Elevated,
+                        disabledContentColor = TextMuted
                     ),
                     shape = RoundedCornerShape(15.dp)
                 ) {
-                    Text("Проверить заказ  ·  $total ₽", fontWeight = FontWeight.Bold)
+                    Text(if (isAuthenticated) "Проверить и отправить  ·  $total ₽" else "Войти для оформления", fontWeight = FontWeight.Bold)
                 }
                 Text(
-                    "Это ещё не отправка заказа в ресторан",
+                    if (isAuthenticated) "После отправки заказ поступит в ресторан" else "Для отправки заказа нужен аккаунт",
                     color = TextMuted,
                     fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -2019,7 +2247,7 @@ private fun CheckoutScreen(
 
     if (showReviewDialog) {
         AlertDialog(
-            onDismissRequest = { showReviewDialog = false },
+            onDismissRequest = { if (!submitting) showReviewDialog = false },
             containerColor = Elevated,
             title = { Text("Проверьте заказ", color = TextPrimary) },
             text = {
@@ -2058,52 +2286,63 @@ private fun CheckoutScreen(
                         )
                     }
                     SummaryRow("Итого без доставки", "$total ₽", emphasize = true)
-                    DemoNotice(
-                        "Заказ не отправлен",
-                        "Данные проверены только на устройстве. После подключения сервера появится реальная отправка заказа и подтверждение ресторана."
-                    )
+                    Text("Сумма блюд будет пересчитана сервером по актуальному меню. Стоимость доставки ресторан подтвердит отдельно.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                    if (submitError != null) {
+                        Text(submitError.orEmpty(), color = Color(0xFFEF7770), fontSize = 12.sp, lineHeight = 17.sp)
+                    }
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = { showReviewDialog = false; showDemoNotice = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Accent,
-                        contentColor = Background
-                    )
-                ) { Text("Готово") }
+                    enabled = !submitting && isAuthenticated,
+                    onClick = {
+                        scope.launch {
+                            submitting = true
+                            submitError = null
+                            try {
+                                val id = onSubmit(requestId, draft, items)
+                                createdOrderId = id
+                                showReviewDialog = false
+                                requestId = UUID.randomUUID().toString()
+                                onOrderSubmitted(id)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                submitError = exception.message ?: "Не удалось отправить заказ. Проверь подключение и повтори."
+                            } finally {
+                                submitting = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
+                ) {
+                    Text(if (submitting) "Отправляем..." else "Отправить заказ")
+                }
             },
             dismissButton = {
-                Button(
-                    onClick = { showReviewDialog = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SurfaceColor,
-                        contentColor = TextPrimary
-                    )
-                ) { Text("Изменить") }
+                TextButton(enabled = !submitting, onClick = { showReviewDialog = false }) {
+                    Text("Изменить", color = TextSecondary)
+                }
             }
         )
     }
 
-    if (showDemoNotice) {
+    createdOrderId?.let { orderId ->
         AlertDialog(
-            onDismissRequest = { showDemoNotice = false },
+            onDismissRequest = { createdOrderId = null; onGoHome() },
             containerColor = Elevated,
-            title = { Text("Проверка пройдена", color = TextPrimary) },
+            title = { Text("Заказ отправлен", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    "Форма заказа заполнена. Корзина сохранена, но заказ не отправлен и оплата не выполнена — это локальный демонстрационный режим.",
-                    color = TextSecondary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Заказ #${orderId.take(8).uppercase()} создан и поступил в ресторан.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("Сейчас он ожидает подтверждения сотрудником Sushi_Time.", color = TextMuted, fontSize = 11.sp, lineHeight = 16.sp)
+                }
             },
             confirmButton = {
                 Button(
-                    onClick = { showDemoNotice = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Accent,
-                        contentColor = Background
-                    )
-                ) { Text("Понятно") }
+                    onClick = { createdOrderId = null; onGoHome() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
+                ) { Text("На главную") }
             }
         )
     }
@@ -2176,18 +2415,426 @@ private fun CheckoutField(
 }
 
 
+
 @Composable
-private fun OrdersScreen() {
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Мои заказы")
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(
-                title = "Заказов пока нет",
-                subtitle = "Когда вы оформите первый заказ, здесь появится его статус и история."
-            )
+private fun OrdersScreen(
+    isAuthenticated: Boolean,
+    authReady: Boolean,
+    repository: OrderRepository?,
+    onSignIn: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var orders by remember { mutableStateOf<List<CustomerOrder>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var hasLoaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var expandedOrderId by remember { mutableStateOf<String?>(null) }
+    val linesByOrder = remember { mutableStateMapOf<String, List<CustomerOrderItem>>() }
+    val loadingLineOrders = remember { mutableStateListOf<String>() }
+    var lineError by remember { mutableStateOf<String?>(null) }
+
+    suspend fun refreshOrders(showLoader: Boolean) {
+        if (!isAuthenticated) {
+            orders = emptyList()
+            loading = false
+            return
+        }
+        val source = repository
+        if (source == null) {
+            error = "Подключение к серверу недоступно."
+            loading = false
+            hasLoaded = true
+            return
+        }
+        if (showLoader) loading = true
+        error = null
+        try {
+            orders = source.loadMyOrders()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            error = exception.message ?: "Не удалось загрузить ваши заказы."
+        } finally {
+            loading = false
+            hasLoaded = true
+        }
+    }
+
+    fun toggleOrder(orderId: String) {
+        if (expandedOrderId == orderId) {
+            expandedOrderId = null
+            return
+        }
+        expandedOrderId = orderId
+        lineError = null
+        if (!linesByOrder.containsKey(orderId) && !loadingLineOrders.contains(orderId)) {
+            val source = repository ?: return
+            scope.launch {
+                loadingLineOrders.add(orderId)
+                try {
+                    linesByOrder[orderId] = source.loadMyOrderItems(orderId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    lineError = exception.message ?: "Не удалось загрузить состав заказа."
+                } finally {
+                    loadingLineOrders.remove(orderId)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(authReady, isAuthenticated, repository) {
+        if (!authReady) return@LaunchedEffect
+        if (!isAuthenticated) {
+            orders = emptyList()
+            loading = false
+            hasLoaded = true
+            return@LaunchedEffect
+        }
+        while (true) {
+            refreshOrders(showLoader = !hasLoaded)
+            delay(15_000)
+        }
+    }
+
+    val activeOrders = orders.filter { it.status != "completed" && it.status != "cancelled" }
+    val historyOrders = orders.filter { it.status == "completed" || it.status == "cancelled" }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Мои заказы", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isAuthenticated) "Статус обновляется автоматически" else "История и отслеживание заказов",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+            TextButton(
+                enabled = isAuthenticated && !loading,
+                onClick = { scope.launch { refreshOrders(showLoader = orders.isEmpty()) } }
+            ) {
+                Text("Обновить", color = if (isAuthenticated) Accent else TextMuted, fontSize = 12.sp)
+            }
+        }
+
+        when {
+            !authReady -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Проверяем аккаунт…", color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+            !isAuthenticated -> {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Войдите в аккаунт", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "После входа здесь появятся ваши текущие и завершённые заказы. Статусы будут обновляться автоматически.",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                        Button(
+                            onClick = onSignIn,
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Войти или создать аккаунт", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            loading && orders.isEmpty() -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Загружаем ваши заказы…", color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+            error != null && orders.isEmpty() -> {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(error.orEmpty(), color = Color(0xFFEF7770), fontSize = 13.sp, textAlign = TextAlign.Center)
+                    TextButton(onClick = { scope.launch { refreshOrders(showLoader = true) } }) {
+                        Text("Повторить", color = Accent)
+                    }
+                }
+            }
+            orders.isEmpty() -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        title = "Заказов пока нет",
+                        subtitle = "После оформления заказ появится здесь. Можно будет следить за его статусом и открыть состав."
+                    )
+                }
+            }
+            else -> {
+                if (error != null) {
+                    Text(error.orEmpty(), color = Color(0xFFEF7770), fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 8.dp))
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (activeOrders.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ТЕКУЩИЕ ЗАКАЗЫ · ${activeOrders.size}",
+                                color = TextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                modifier = Modifier.padding(top = 5.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(activeOrders, key = { it.id }) { order ->
+                            CustomerOrderCard(
+                                order = order,
+                                expanded = expandedOrderId == order.id,
+                                lineItems = linesByOrder[order.id].orEmpty(),
+                                loadingItems = loadingLineOrders.contains(order.id),
+                                itemLoadError = if (expandedOrderId == order.id) lineError else null,
+                                onToggle = { toggleOrder(order.id) }
+                            )
+                        }
+                    }
+                    if (historyOrders.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ИСТОРИЯ · ${historyOrders.size}",
+                                color = TextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(historyOrders, key = { it.id }) { order ->
+                            CustomerOrderCard(
+                                order = order,
+                                expanded = expandedOrderId == order.id,
+                                lineItems = linesByOrder[order.id].orEmpty(),
+                                loadingItems = loadingLineOrders.contains(order.id),
+                                itemLoadError = if (expandedOrderId == order.id) lineError else null,
+                                onToggle = { toggleOrder(order.id) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun CustomerOrderCard(
+    order: CustomerOrder,
+    expanded: Boolean,
+    lineItems: List<CustomerOrderItem>,
+    loadingItems: Boolean,
+    itemLoadError: String?,
+    onToggle: () -> Unit
+) {
+    val total = order.totalMinor ?: order.itemsSubtotalMinor
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle),
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Stroke.copy(alpha = 0.7f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Заказ #${order.id.take(8).uppercase()}",
+                    color = TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                CustomerOrderStatus(status = order.status)
+            }
+            Text(
+                "${customerOrderDate(order.createdAt)} · ${if (order.fulfillmentMethod == "delivery") "Доставка" else "Самовывоз"}",
+                color = TextMuted,
+                fontSize = 10.sp
+            )
+            Text(
+                customerOrderStatusDescription(order),
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+            if (order.status != "cancelled") CustomerOrderProgress(order)
+            Divider(color = Stroke)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Итого", color = TextMuted, fontSize = 10.sp)
+                    Text(customerOrderMoney(total), color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    if (expanded) "Скрыть состав ↑" else "Состав заказа ↓",
+                    color = Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (order.fulfillmentMethod == "delivery" && order.totalMinor == null) {
+                Text("Стоимость доставки будет уточнена рестораном.", color = TextMuted, fontSize = 10.sp)
+            }
+            if (expanded) {
+                Divider(color = Stroke)
+                Text("СОСТАВ ЗАКАЗА", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                when {
+                    loadingItems -> Text("Загружаем состав…", color = TextSecondary, fontSize = 11.sp)
+                    itemLoadError != null -> Text(itemLoadError, color = Color(0xFFEF7770), fontSize = 11.sp)
+                    lineItems.isEmpty() -> Text("Состав заказа не найден.", color = TextMuted, fontSize = 11.sp)
+                    else -> lineItems.forEach { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${item.productName} × ${item.quantity}",
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            val lineTotal = item.lineTotalMinor ?: item.unitPriceMinor * item.quantity
+                            Text(customerOrderMoney(lineTotal), color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (order.fulfillmentMethod == "delivery" && !order.addressLine.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text("Адрес: ${order.addressLine}", color = TextSecondary, fontSize = 11.sp)
+                }
+                Text("Получатель: ${order.recipientName}", color = TextSecondary, fontSize = 11.sp)
+                Text("Телефон: ${order.recipientPhone}", color = TextSecondary, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerOrderStatus(status: String) {
+    val color = customerOrderStatusColor(status)
+    Surface(color = color.copy(alpha = 0.14f), shape = CircleShape) {
+        Text(
+            customerOrderStatusLabel(status),
+            color = color,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+        )
+    }
+}
+
+@Composable
+private fun CustomerOrderProgress(order: CustomerOrder) {
+    val stages = if (order.fulfillmentMethod == "delivery") {
+        listOf(
+            "pending" to "Оформлен",
+            "confirmed" to "Принят",
+            "preparing" to "Готовится",
+            "ready" to "Готов",
+            "delivering" to "В пути",
+            "completed" to "Завершён"
+        )
+    } else {
+        listOf(
+            "pending" to "Оформлен",
+            "confirmed" to "Принят",
+            "preparing" to "Готовится",
+            "ready" to "Готов",
+            "completed" to "Завершён"
+        )
+    }
+    val current = stages.indexOfFirst { it.first == order.status }
+    if (current < 0) return
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            stages.forEachIndexed { index, _ ->
+                Box(
+                    Modifier.size(9.dp).clip(CircleShape)
+                        .background(if (index <= current) Accent else Stroke)
+                )
+                if (index < stages.lastIndex) {
+                    Box(
+                        Modifier.weight(1f).height(2.dp)
+                            .background(if (index < current) Accent else Stroke)
+                    )
+                }
+            }
+        }
+        Row {
+            stages.forEach { stage ->
+                Text(
+                    stage.second,
+                    modifier = Modifier.weight(1f),
+                    color = if (stage.first == order.status) Accent else TextMuted,
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+private fun customerOrderStatusLabel(status: String): String = when (status) {
+    "pending" -> "Новый"
+    "confirmed" -> "Принят"
+    "preparing" -> "Готовится"
+    "ready" -> "Готов"
+    "delivering" -> "В пути"
+    "completed" -> "Завершён"
+    "cancelled" -> "Отменён"
+    else -> status
+}
+
+private fun customerOrderStatusColor(status: String): Color = when (status) {
+    "pending" -> Accent
+    "confirmed", "preparing" -> Color(0xFF77A8FF)
+    "ready", "delivering" -> Color(0xFFB39DDB)
+    "completed" -> Success
+    "cancelled" -> Color(0xFFEF7770)
+    else -> TextMuted
+}
+
+private fun customerOrderStatusDescription(order: CustomerOrder): String = when (order.status) {
+    "pending" -> "Заказ отправлен и ожидает подтверждения рестораном."
+    "confirmed" -> "Ресторан подтвердил заказ."
+    "preparing" -> "Ваш заказ готовится на кухне."
+    "ready" -> if (order.fulfillmentMethod == "delivery") {
+        "Заказ собран и ожидает передачи курьеру."
+    } else {
+        "Заказ готов. Можно забрать в ресторане."
+    }
+    "delivering" -> "Курьер уже в пути к вам."
+    "completed" -> "Заказ завершён. Спасибо, что выбрали Sushi_Time!"
+    "cancelled" -> "Этот заказ отменён."
+    else -> "Последний статус заказа: ${customerOrderStatusLabel(order.status)}."
+}
+
+private fun customerOrderDate(value: String): String = value.replace("T", " ").take(16)
+
+private fun customerOrderMoney(minor: Long): String =
+    NumberFormat.getNumberInstance(Locale("ru", "RU")).format(minor / 100.0) + " ₽"
+
 
 @Composable
 private fun ProfileScreen(
@@ -2308,9 +2955,9 @@ private fun ProfileScreen(
         )
         ProfileMenuRow(
             title = "О приложении",
-            subtitle = "Sushi_Time · версия 0.4.7",
+            subtitle = "Sushi_Time · версия 0.4.10",
             icon = Icons.Filled.Storefront,
-            onClick = { showInfo("Sushi_Time", "Версия 0.4.7 — вход и регистрация по одноразовому коду из электронной почты через Supabase Auth. Телефон хранится как контакт для заказов.") }
+            onClick = { showInfo("Sushi_Time", "Версия 0.4.10 — вход и регистрация по одноразовому коду из электронной почты через Supabase Auth. Телефон хранится как контакт для заказов.") }
         )
 
         Spacer(Modifier.height(14.dp))
@@ -2451,10 +3098,10 @@ private fun AuthFlowScreen(
                 }
                 AuthStep.CODE -> {
                     Text("Проверь почту", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text("Введи шестизначный код из письма, отправленного на $email.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(6); error = null },
+                    Text("Введи код из письма, отправленного на $email.", color = TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
+                    OutlinedTextField(value = code, onValueChange = { code = it.filter(Char::isDigit).take(12); error = null },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isLoading,
-                        placeholder = { Text("123456", color = TextMuted) },
+                        placeholder = { Text("Код из письма", color = TextMuted) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(

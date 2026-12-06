@@ -25,11 +25,13 @@ class AuthValidationTest {
     }
 
     @Test
-    fun smsCodeMustContainExactlySixDigits() {
+    fun emailOtpAcceptsSixToTwelveDigits() {
         assertTrue(AuthValidation.isValidCode("482619"))
+        assertTrue(AuthValidation.isValidCode("48261937"))
+        assertTrue(AuthValidation.isValidCode("482619371204"))
         assertFalse(AuthValidation.isValidCode("48261"))
         assertFalse(AuthValidation.isValidCode("48261a"))
-        assertFalse(AuthValidation.isValidCode("4826190"))
+        assertFalse(AuthValidation.isValidCode("4826193712045"))
     }
 
     @Test

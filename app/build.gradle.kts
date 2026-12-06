@@ -40,8 +40,8 @@ android {
         applicationId = "com.sushitime.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.4.7"
+        versionCode = 16
+        versionName = "0.4.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SUPABASE_URL", supabaseUrl.toBuildConfigStringLiteral())
