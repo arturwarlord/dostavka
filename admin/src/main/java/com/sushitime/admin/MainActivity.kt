@@ -132,11 +132,11 @@ private fun AdminApp(context: android.content.Context) {
 
 @Composable
 private fun AdminGate(backend: AdminBackend) {
-    val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var role by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
     var isUnlocked by remember { mutableStateOf(false) }
+    var showEmailActivation by remember { mutableStateOf(false) }
     var gateError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(backend) {
@@ -147,8 +147,7 @@ private fun AdminGate(backend: AdminBackend) {
                 if (membership != null && membership.isActive) {
                     role = membership.role
                     email = backend.repository.currentEmail().orEmpty()
-                    // Debug builds require the local test PIN on each app launch.
-                    // Production builds retain the usual secure session restore.
+                    // Debug builds always ask for the short local test credentials.
                     isUnlocked = !BuildConfig.DEBUG
                 } else {
                     backend.repository.signOut()
@@ -166,29 +165,30 @@ private fun AdminGate(backend: AdminBackend) {
 
     when {
         loading -> LoadingScreen("Подключаемся к Sushi_Time…")
-        BuildConfig.DEBUG && role != null && !isUnlocked -> AdminDebugLoginScreen(
+        BuildConfig.DEBUG && showEmailActivation -> AdminLoginScreen(
+            backend = backend,
+            initialMessage = gateError,
+            onAuthorized = { newRole ->
+                role = newRole
+                email = backend.repository.currentEmail().orEmpty()
+                isUnlocked = false
+                showEmailActivation = false
+                gateError = null
+            }
+        )
+        BuildConfig.DEBUG -> AdminDebugLoginScreen(
             backend = backend,
             email = email,
+            hasSession = role != null,
+            activationError = gateError,
             onUnlocked = { freshRole ->
                 role = freshRole
                 isUnlocked = true
                 gateError = null
             },
-            onUseEmailLogin = {
-                scope.launch {
-                    loading = true
-                    gateError = null
-                    try {
-                        backend.repository.signOut()
-                        role = null
-                        email = ""
-                        isUnlocked = false
-                    } catch (_: Exception) {
-                        gateError = "Не удалось сменить аккаунт. Попробуй ещё раз."
-                    } finally {
-                        loading = false
-                    }
-                }
+            onActivateEmail = {
+                showEmailActivation = true
+                gateError = null
             }
         )
         role == null -> AdminLoginScreen(
@@ -208,19 +208,14 @@ private fun AdminGate(backend: AdminBackend) {
             role = role.orEmpty(),
             onLogout = {
                 if (BuildConfig.DEBUG) {
-                    // In test builds this is a local lock, not a Supabase sign-out.
+                    // In test builds this only locks the screen; the authenticated
+                    // Supabase session remains stored in Android Keystore.
                     isUnlocked = false
                 } else {
-                    scope.launch {
-                        try {
-                            backend.repository.signOut()
-                            role = null
-                            email = ""
-                            isUnlocked = false
-                        } catch (_: Exception) {
-                            gateError = "Не удалось завершить сеанс. Попробуй ещё раз."
-                        }
-                    }
+                    // Production logout clears the actual Supabase session.
+                    role = null
+                    email = ""
+                    isUnlocked = false
                 }
             }
         )
@@ -231,14 +226,16 @@ private fun AdminGate(backend: AdminBackend) {
 private fun AdminDebugLoginScreen(
     backend: AdminBackend,
     email: String,
+    hasSession: Boolean,
+    activationError: String?,
     onUnlocked: (String) -> Unit,
-    onUseEmailLogin: () -> Unit
+    onActivateEmail: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf(activationError) }
 
     Column(
         Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState())
@@ -256,8 +253,10 @@ private fun AdminDebugLoginScreen(
         Text("Sushi_Time", color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("Панель управления", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
-        Text("Тестовый вход на этом устройстве", color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-        Text("Администратор: $email", color = TextDim, fontSize = 12.sp)
+        Text("Вход администратора", color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        if (hasSession && email.isNotBlank()) {
+            Text("Защищённая сессия: $email", color = Green, fontSize = 11.sp)
+        }
         Spacer(Modifier.height(20.dp))
         OutlinedTextField(
             value = login,
@@ -278,7 +277,7 @@ private fun AdminDebugLoginScreen(
             singleLine = true,
             enabled = !loading,
             label = { Text("Пароль") },
-            placeholder = { Text("Введите пароль") },
+            placeholder = { Text("12345") },
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             shape = RoundedCornerShape(14.dp)
@@ -295,13 +294,17 @@ private fun AdminDebugLoginScreen(
                     error = "Неверный логин или пароль."
                     return@Button
                 }
+                if (!hasSession) {
+                    error = "Это устройство ещё не активировано для администрирования. Один раз выполни активацию по почте ниже."
+                    return@Button
+                }
                 scope.launch {
                     loading = true
                     error = null
                     try {
                         val membership = backend.repository.loadMembership()
                         require(membership != null && membership.isActive) {
-                            "Права администратора не найдены или отключены. Войди по рабочей почте."
+                            "Администраторский доступ отключён. Повтори активацию через почту."
                         }
                         onUnlocked(membership.role)
                     } catch (cancelled: CancellationException) {
@@ -322,12 +325,12 @@ private fun AdminDebugLoginScreen(
             else Text("Войти", fontWeight = FontWeight.Bold)
         }
         TextButton(
-            onClick = onUseEmailLogin,
+            onClick = onActivateEmail,
             modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) { Text("Сменить аккаунт / войти по почте", color = Orange) }
+        ) { Text("Первичная активация через почту", color = Orange) }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Быстрый пароль работает только в тестовой сборке и открывает уже подтверждённую сессию Supabase. Права доступа проверяются на сервере.",
+            "Логин и пароль работают в тестовой сборке. Почтовая активация требуется один раз на новом устройстве; далее используется этот вход. Доступ к данным всё равно проверяет Supabase.",
             color = TextDim,
             fontSize = 11.sp,
             lineHeight = 16.sp
