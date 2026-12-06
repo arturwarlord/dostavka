@@ -8,7 +8,24 @@
 
 Экран Sushi_Time Admin принимает логин и пароль, без ввода email и без кодов из писем. Для реальной Supabase-сессии используется отдельная внутренняя Auth-учётная запись, email которой не показывается в приложении.
 
-При первоначальной настройке создай эту внутреннюю учётную запись в Supabase Authentication → Users с автоматически подтверждённым email и внутренним паролем, соответствующим префиксу `SushiTimeAdmin#` плюс пароль, вводимый в приложении. После создания назначь её `owner` в `public.admin_users`. Новое устройство затем просто входит по логину и паролю; отдельной активации устройства нет.
+При первоначальной настройке один раз создай внутреннюю учётную запись в Supabase Authentication → Users:
+
+- Email: `sushi-time-admin@mippqlesmzltfrnwzovp.supabase.co`
+- Password: значение, составленное из префикса `SushiTimeAdmin#` и пароля, используемого в форме приложения
+- Включи автоматическое подтверждение email (письмо не отправляется).
+
+Затем назначь эту учётную запись владельцем:
+
+```sql
+insert into public.admin_users (user_id, role, is_active)
+select id, 'owner', true
+from auth.users
+where lower(email) = lower('sushi-time-admin@mippqlesmzltfrnwzovp.supabase.co')
+on conflict (user_id) do update
+set role = 'owner', is_active = true;
+```
+
+Эта серверная учётная запись создаётся один раз при настройке проекта. На устройствах нет первичной активации, подтверждения почты или кода: пользователь входит по логину и паролю.
 
 Не добавляй service-role ключ в Android, GitHub Secrets или репозиторий. Приложение использует только publishable key; серверные RLS-политики продолжают защищать каталог, заказы и Storage.
 
