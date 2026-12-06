@@ -114,8 +114,12 @@ private fun prepareProductImage(context: Context, uri: Uri): PreparedProductImag
         }
     } else {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val boundsStream = resolver.openInputStream(uri)
             ?: error("Не удалось открыть выбранное фото.")
+        boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) {
+            "Не удалось определить формат фото. Попробуй JPG или PNG."
+        }
         var sample = 1
         while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) {
             sample *= 2
