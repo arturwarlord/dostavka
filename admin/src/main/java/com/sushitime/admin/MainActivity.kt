@@ -1,8 +1,14 @@
 package com.sushitime.admin
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +61,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -65,8 +74,11 @@ import com.sushitime.admin.data.AdminOrder
 import com.sushitime.admin.data.AdminOrderItem
 import com.sushitime.admin.data.AdminProduct
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -801,6 +813,7 @@ private fun ProductsScreen(backend: AdminBackend, canEdit: Boolean) {
 
     if (creating || editing != null) {
         ProductEditorDialog(
+            backend = backend,
             product = editing,
             categories = categories,
             onDismiss = { creating = false; editing = null },
@@ -822,11 +835,14 @@ private fun ProductsScreen(backend: AdminBackend, canEdit: Boolean) {
 
 @Composable
 private fun ProductEditorDialog(
+    backend: AdminBackend,
     product: AdminProduct?,
     categories: List<AdminCategory>,
     onDismiss: () -> Unit,
     onSave: (AdminProduct) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var id by remember(product?.id) { mutableStateOf(product?.id ?: "item-${System.currentTimeMillis()}") }
     var name by remember(product?.id) { mutableStateOf(product?.name.orEmpty()) }
     var description by remember(product?.id) { mutableStateOf(product?.description.orEmpty()) }
@@ -836,8 +852,56 @@ private fun ProductEditorDialog(
     var emoji by remember(product?.id) { mutableStateOf(product?.emoji ?: "🍣") }
     var categoryId by remember(product?.id, categories) { mutableStateOf(product?.categoryId ?: categories.firstOrNull()?.id.orEmpty()) }
     var available by remember(product?.id) { mutableStateOf(product?.isAvailable ?: true) }
+    var imageStoragePath by remember(product?.id) { mutableStateOf(product?.imageStoragePath) }
+    var imagePreview by remember(product?.id) { mutableStateOf<Bitmap?>(null) }
+    var uploadingImage by remember { mutableStateOf(false) }
     var categoryMenu by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                uploadingImage = true
+                localError = null
+                try {
+                    val mimeType = context.contentResolver.getType(uri)?.substringBefore(';')?.lowercase()
+                    require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) {
+                        "Выбери изображение JPG, PNG или WebP."
+                    }
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = ByteArrayOutputStream()
+                            val buffer = ByteArray(8 * 1024)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 5 * 1024 * 1024) {
+                                    "Размер изображения не должен превышать 5 МБ."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("Не удалось открыть выбранное изображение.")
+                    }
+                    val preview = withContext(Dispatchers.IO) {
+                        val options = BitmapFactory.Options().apply { inSampleSize = 3 }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+                    } ?: error("Файл не удалось распознать как изображение.")
+                    val uploadedPath = backend.repository.uploadProductImage(id, bytes, mimeType.orEmpty())
+                    imageStoragePath = uploadedPath
+                    imagePreview = preview
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    localError = exception.message ?: "Не удалось загрузить фотографию товара."
+                } finally {
+                    uploadingImage = false
+                }
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -845,10 +909,10 @@ private fun ProductEditorDialog(
         title = { Text(if (product == null) "Новый товар" else "Изменить товар", color = TextMain, fontWeight = FontWeight.Bold) },
         text = {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AdminField("ID товара", id, { id = it.lowercase().filter { c -> c.isLetterOrDigit() || c == '-' || c == '_' } }, readOnly = product != null)
+                AdminField("ID товара", id, { id = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '-' || ch == '_' } }, readOnly = product != null)
                 AdminField("Название", name, { name = it })
                 AdminField("Описание / состав", description, { description = it }, singleLine = false)
                 AdminField("Цена, ₽", price, { price = it.filter(Char::isDigit) }, keyboard = KeyboardType.Number)
@@ -864,7 +928,35 @@ private fun ProductEditorDialog(
                 }
                 AdminField("Вес, например 250 г", weight, { weight = it })
                 AdminField("Порция, например 8 шт.", portion, { portion = it })
-                AdminField("Эмодзи", emoji, { emoji = it.take(4) })
+                AdminField("Эмодзи (запасной вариант)", emoji, { emoji = it.take(4) })
+
+                Text("Фотография товара", color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (imagePreview != null) {
+                    Image(
+                        bitmap = imagePreview!!.asImageBitmap(),
+                        contentDescription = "Фото товара",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(150.dp).padding(vertical = 3.dp)
+                    )
+                } else if (!imageStoragePath.isNullOrBlank()) {
+                    Text("Фото уже загружено. Можно выбрать новое.", color = Green, fontSize = 11.sp)
+                } else {
+                    Text("Пока используется эмодзи. Добавь фотографию, чтобы она появилась в меню клиента.", color = TextDim, fontSize = 11.sp)
+                }
+                OutlinedButton(
+                    onClick = { imagePicker.launch("image/*") },
+                    enabled = !uploadingImage,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (uploadingImage) {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = Orange, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Загружаем фото...", color = TextMain)
+                    } else {
+                        Text(if (imageStoragePath.isNullOrBlank()) "Выбрать фото из галереи" else "Заменить фотографию", color = TextMain)
+                    }
+                }
+                Text("JPG, PNG или WebP · до 5 МБ", color = TextDim, fontSize = 10.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = available, onCheckedChange = { available = it })
                     Text("Товар доступен покупателям", color = TextSub, fontSize = 12.sp)
@@ -890,10 +982,11 @@ private fun ProductEditorDialog(
                             emoji = emoji.ifBlank { "🍣" },
                             sortOrder = product?.sortOrder ?: 0,
                             isAvailable = available,
-                            imageStoragePath = product?.imageStoragePath
+                            imageStoragePath = imageStoragePath
                         ))
                     }
                 },
+                enabled = !uploadingImage,
                 colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Bg)
             ) { Text("Сохранить") }
         },
