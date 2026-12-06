@@ -2320,18 +2320,426 @@ private fun CheckoutField(
 }
 
 
+
 @Composable
-private fun OrdersScreen() {
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Мои заказы")
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(
-                title = "Заказов пока нет",
-                subtitle = "Когда вы оформите первый заказ, здесь появится его статус и история."
-            )
+private fun OrdersScreen(
+    isAuthenticated: Boolean,
+    authReady: Boolean,
+    repository: OrderRepository?,
+    onSignIn: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var orders by remember { mutableStateOf<List<CustomerOrder>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var hasLoaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var expandedOrderId by remember { mutableStateOf<String?>(null) }
+    val linesByOrder = remember { mutableStateMapOf<String, List<CustomerOrderItem>>() }
+    val loadingLineOrders = remember { mutableStateListOf<String>() }
+    var lineError by remember { mutableStateOf<String?>(null) }
+
+    suspend fun refreshOrders(showLoader: Boolean) {
+        if (!isAuthenticated) {
+            orders = emptyList()
+            loading = false
+            return
+        }
+        val source = repository
+        if (source == null) {
+            error = "Подключение к серверу недоступно."
+            loading = false
+            hasLoaded = true
+            return
+        }
+        if (showLoader) loading = true
+        error = null
+        try {
+            orders = source.loadMyOrders()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            error = exception.message ?: "Не удалось загрузить ваши заказы."
+        } finally {
+            loading = false
+            hasLoaded = true
+        }
+    }
+
+    fun toggleOrder(orderId: String) {
+        if (expandedOrderId == orderId) {
+            expandedOrderId = null
+            return
+        }
+        expandedOrderId = orderId
+        lineError = null
+        if (!linesByOrder.containsKey(orderId) && !loadingLineOrders.contains(orderId)) {
+            val source = repository ?: return
+            scope.launch {
+                loadingLineOrders.add(orderId)
+                try {
+                    linesByOrder[orderId] = source.loadMyOrderItems(orderId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (exception: Exception) {
+                    lineError = exception.message ?: "Не удалось загрузить состав заказа."
+                } finally {
+                    loadingLineOrders.remove(orderId)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(authReady, isAuthenticated, repository) {
+        if (!authReady) return@LaunchedEffect
+        if (!isAuthenticated) {
+            orders = emptyList()
+            loading = false
+            hasLoaded = true
+            return@LaunchedEffect
+        }
+        while (true) {
+            refreshOrders(showLoader = !hasLoaded)
+            delay(15_000)
+        }
+    }
+
+    val activeOrders = orders.filter { it.status != "completed" && it.status != "cancelled" }
+    val historyOrders = orders.filter { it.status == "completed" || it.status == "cancelled" }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Мои заказы", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isAuthenticated) "Статус обновляется автоматически" else "История и отслеживание заказов",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+            TextButton(
+                enabled = isAuthenticated && !loading,
+                onClick = { scope.launch { refreshOrders(showLoader = orders.isEmpty()) } }
+            ) {
+                Text("Обновить", color = if (isAuthenticated) Accent else TextMuted, fontSize = 12.sp)
+            }
+        }
+
+        when {
+            !authReady -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Проверяем аккаунт…", color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+            !isAuthenticated -> {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Войдите в аккаунт", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "После входа здесь появятся ваши текущие и завершённые заказы. Статусы будут обновляться автоматически.",
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                        Button(
+                            onClick = onSignIn,
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Войти или создать аккаунт", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            loading && orders.isEmpty() -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Загружаем ваши заказы…", color = TextSecondary, fontSize = 13.sp)
+                }
+            }
+            error != null && orders.isEmpty() -> {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(error.orEmpty(), color = Color(0xFFEF7770), fontSize = 13.sp, textAlign = TextAlign.Center)
+                    TextButton(onClick = { scope.launch { refreshOrders(showLoader = true) } }) {
+                        Text("Повторить", color = Accent)
+                    }
+                }
+            }
+            orders.isEmpty() -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        title = "Заказов пока нет",
+                        subtitle = "После оформления заказ появится здесь. Можно будет следить за его статусом и открыть состав."
+                    )
+                }
+            }
+            else -> {
+                if (error != null) {
+                    Text(error.orEmpty(), color = Color(0xFFEF7770), fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 8.dp))
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (activeOrders.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ТЕКУЩИЕ ЗАКАЗЫ · ${activeOrders.size}",
+                                color = TextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                modifier = Modifier.padding(top = 5.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(activeOrders, key = { it.id }) { order ->
+                            CustomerOrderCard(
+                                order = order,
+                                expanded = expandedOrderId == order.id,
+                                lineItems = linesByOrder[order.id].orEmpty(),
+                                loadingItems = loadingLineOrders.contains(order.id),
+                                itemLoadError = if (expandedOrderId == order.id) lineError else null,
+                                onToggle = { toggleOrder(order.id) }
+                            )
+                        }
+                    }
+                    if (historyOrders.isNotEmpty()) {
+                        item {
+                            Text(
+                                "ИСТОРИЯ · ${historyOrders.size}",
+                                color = TextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(historyOrders, key = { it.id }) { order ->
+                            CustomerOrderCard(
+                                order = order,
+                                expanded = expandedOrderId == order.id,
+                                lineItems = linesByOrder[order.id].orEmpty(),
+                                loadingItems = loadingLineOrders.contains(order.id),
+                                itemLoadError = if (expandedOrderId == order.id) lineError else null,
+                                onToggle = { toggleOrder(order.id) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun CustomerOrderCard(
+    order: CustomerOrder,
+    expanded: Boolean,
+    lineItems: List<CustomerOrderItem>,
+    loadingItems: Boolean,
+    itemLoadError: String?,
+    onToggle: () -> Unit
+) {
+    val total = order.totalMinor ?: order.itemsSubtotalMinor
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle),
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Stroke.copy(alpha = 0.7f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Заказ #${order.id.take(8).uppercase()}",
+                    color = TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                CustomerOrderStatus(status = order.status)
+            }
+            Text(
+                "${customerOrderDate(order.createdAt)} · ${if (order.fulfillmentMethod == "delivery") "Доставка" else "Самовывоз"}",
+                color = TextMuted,
+                fontSize = 10.sp
+            )
+            Text(
+                customerOrderStatusDescription(order),
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+            if (order.status != "cancelled") CustomerOrderProgress(order)
+            Divider(color = Stroke)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Итого", color = TextMuted, fontSize = 10.sp)
+                    Text(customerOrderMoney(total), color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    if (expanded) "Скрыть состав ↑" else "Состав заказа ↓",
+                    color = Accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            if (order.fulfillmentMethod == "delivery" && order.totalMinor == null) {
+                Text("Стоимость доставки будет уточнена рестораном.", color = TextMuted, fontSize = 10.sp)
+            }
+            if (expanded) {
+                Divider(color = Stroke)
+                Text("СОСТАВ ЗАКАЗА", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                when {
+                    loadingItems -> Text("Загружаем состав…", color = TextSecondary, fontSize = 11.sp)
+                    itemLoadError != null -> Text(itemLoadError, color = Color(0xFFEF7770), fontSize = 11.sp)
+                    lineItems.isEmpty() -> Text("Состав заказа не найден.", color = TextMuted, fontSize = 11.sp)
+                    else -> lineItems.forEach { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${item.productName} × ${item.quantity}",
+                                color = TextSecondary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            val lineTotal = item.lineTotalMinor ?: item.unitPriceMinor * item.quantity
+                            Text(customerOrderMoney(lineTotal), color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (order.fulfillmentMethod == "delivery" && !order.addressLine.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text("Адрес: ${order.addressLine}", color = TextSecondary, fontSize = 11.sp)
+                }
+                Text("Получатель: ${order.recipientName}", color = TextSecondary, fontSize = 11.sp)
+                Text("Телефон: ${order.recipientPhone}", color = TextSecondary, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomerOrderStatus(status: String) {
+    val color = customerOrderStatusColor(status)
+    Surface(color = color.copy(alpha = 0.14f), shape = CircleShape) {
+        Text(
+            customerOrderStatusLabel(status),
+            color = color,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+        )
+    }
+}
+
+@Composable
+private fun CustomerOrderProgress(order: CustomerOrder) {
+    val stages = if (order.fulfillmentMethod == "delivery") {
+        listOf(
+            "pending" to "Оформлен",
+            "confirmed" to "Принят",
+            "preparing" to "Готовится",
+            "ready" to "Готов",
+            "delivering" to "В пути",
+            "completed" to "Завершён"
+        )
+    } else {
+        listOf(
+            "pending" to "Оформлен",
+            "confirmed" to "Принят",
+            "preparing" to "Готовится",
+            "ready" to "Готов",
+            "completed" to "Завершён"
+        )
+    }
+    val current = stages.indexOfFirst { it.first == order.status }
+    if (current < 0) return
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            stages.forEachIndexed { index, _ ->
+                Box(
+                    Modifier.size(9.dp).clip(CircleShape)
+                        .background(if (index <= current) Accent else Stroke)
+                )
+                if (index < stages.lastIndex) {
+                    Box(
+                        Modifier.weight(1f).height(2.dp)
+                            .background(if (index < current) Accent else Stroke)
+                    )
+                }
+            }
+        }
+        Row {
+            stages.forEach { stage ->
+                Text(
+                    stage.second,
+                    modifier = Modifier.weight(1f),
+                    color = if (stage.first == order.status) Accent else TextMuted,
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+private fun customerOrderStatusLabel(status: String): String = when (status) {
+    "pending" -> "Новый"
+    "confirmed" -> "Принят"
+    "preparing" -> "Готовится"
+    "ready" -> "Готов"
+    "delivering" -> "В пути"
+    "completed" -> "Завершён"
+    "cancelled" -> "Отменён"
+    else -> status
+}
+
+private fun customerOrderStatusColor(status: String): Color = when (status) {
+    "pending" -> Accent
+    "confirmed", "preparing" -> Color(0xFF77A8FF)
+    "ready", "delivering" -> Color(0xFFB39DDB)
+    "completed" -> Success
+    "cancelled" -> Color(0xFFEF7770)
+    else -> TextMuted
+}
+
+private fun customerOrderStatusDescription(order: CustomerOrder): String = when (order.status) {
+    "pending" -> "Заказ отправлен и ожидает подтверждения рестораном."
+    "confirmed" -> "Ресторан подтвердил заказ."
+    "preparing" -> "Ваш заказ готовится на кухне."
+    "ready" -> if (order.fulfillmentMethod == "delivery") {
+        "Заказ собран и ожидает передачи курьеру."
+    } else {
+        "Заказ готов. Можно забрать в ресторане."
+    }
+    "delivering" -> "Курьер уже в пути к вам."
+    "completed" -> "Заказ завершён. Спасибо, что выбрали Sushi_Time!"
+    "cancelled" -> "Этот заказ отменён."
+    else -> "Последний статус заказа: ${customerOrderStatusLabel(order.status)}."
+}
+
+private fun customerOrderDate(value: String): String = value.replace("T", " ").take(16)
+
+private fun customerOrderMoney(minor: Long): String =
+    NumberFormat.getNumberInstance(Locale("ru", "RU")).format(minor / 100.0) + " ₽"
+
 
 @Composable
 private fun ProfileScreen(
