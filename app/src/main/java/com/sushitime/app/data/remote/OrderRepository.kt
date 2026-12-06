@@ -7,6 +7,7 @@ import com.sushitime.app.data.PaymentPreference
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -16,6 +17,19 @@ import kotlinx.serialization.Serializable
  * the signed-in user and recalculates every product price from the live catalog.
  */
 class OrderRepository(private val client: SupabaseClient) {
+    /**
+     * RLS limits this query to the orders owned by the currently authenticated user.
+     * The app deliberately does not send a user id from the client.
+     */
+    suspend fun loadMyOrders(): List<CustomerOrder> =
+        client.from("orders").select().decodeList<CustomerOrder>()
+            .sortedByDescending { it.createdAt }
+
+    suspend fun loadMyOrderItems(orderId: String): List<CustomerOrderItem> =
+        client.from("order_items").select {
+            filter { eq("order_id", orderId) }
+        }.decodeList<CustomerOrderItem>()
+
     suspend fun createOrder(
         requestId: String,
         draft: OrderDraft,
@@ -76,4 +90,34 @@ private data class CreateOrderParams(
 private data class CreateOrderItemParams(
     @SerialName("product_id") val productId: String,
     val quantity: Int
+)
+
+@Serializable
+data class CustomerOrder(
+    val id: String,
+    val status: String,
+    @SerialName("fulfillment_method") val fulfillmentMethod: String,
+    @SerialName("recipient_name") val recipientName: String,
+    @SerialName("recipient_phone") val recipientPhone: String,
+    @SerialName("address_line") val addressLine: String? = null,
+    val apartment: String = "",
+    val entrance: String = "",
+    val floor: String = "",
+    val intercom: String = "",
+    val currency: String = "RUB",
+    @SerialName("items_subtotal_minor") val itemsSubtotalMinor: Long,
+    @SerialName("delivery_fee_minor") val deliveryFeeMinor: Long? = null,
+    @SerialName("total_minor") val totalMinor: Long? = null,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String
+)
+
+@Serializable
+data class CustomerOrderItem(
+    val id: String,
+    @SerialName("order_id") val orderId: String,
+    @SerialName("product_name") val productName: String,
+    @SerialName("unit_price_minor") val unitPriceMinor: Long,
+    val quantity: Int,
+    @SerialName("line_total_minor") val lineTotalMinor: Long? = null
 )
