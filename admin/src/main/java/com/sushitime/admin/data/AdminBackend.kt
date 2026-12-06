@@ -13,6 +13,9 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
+import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -101,6 +104,33 @@ class AdminRepository(private val client: SupabaseClient) {
 
     suspend fun saveProduct(product: AdminProduct) {
         client.from("products").upsert(product) { onConflict = "id" }
+    }
+
+    /**
+     * Uploads a product photo to the public catalog bucket.
+     * Storage RLS checks the authenticated owner's/manager's admin membership.
+     */
+    suspend fun uploadProductImage(
+        productId: String,
+        bytes: ByteArray,
+        mimeType: String
+    ): String {
+        require(bytes.isNotEmpty()) { "Выбери изображение." }
+        require(bytes.size <= 5 * 1024 * 1024) { "Размер изображения не должен превышать 5 МБ." }
+        val extension = when (mimeType.lowercase()) {
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> throw IllegalArgumentException("Поддерживаются только JPG, PNG и WebP.")
+        }
+        val safeId = productId.lowercase().filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+            .take(80).ifBlank { "product" }
+        val path = "products/$safeId/${UUID.randomUUID()}.$extension"
+        client.storage["sushi-product-images"].upload(path, bytes) {
+            upsert = false
+            contentType = ContentType.parse(mimeType)
+        }
+        return path
     }
 
     suspend fun updateProductAvailability(productId: String, available: Boolean) {
