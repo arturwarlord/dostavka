@@ -23,7 +23,7 @@ object AuthValidation {
     }
 
     fun isValidCode(value: String): Boolean =
-        value.length == 6 && value.all(Char::isDigit)
+        value.length in 6..12 && value.all(Char::isDigit)
 
     fun isValidName(value: String): Boolean {
         val name = value.trim()
