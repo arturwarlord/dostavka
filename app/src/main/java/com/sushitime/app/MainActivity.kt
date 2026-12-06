@@ -184,6 +184,33 @@ private fun SushiTimeApp() {
         }
     }
 
+    // Refresh the server catalog whenever the customer opens the Menu tab, then
+    // keep it current while the tab remains visible. Admin changes therefore
+    // reach already-open customer apps without requiring a force-close.
+    LaunchedEffect(selectedTab) {
+        if (SupabaseClientProvider.isConfigured && selectedTab == AppTab.Menu) {
+            while (true) {
+                try {
+                    val catalog = CatalogRepository(SupabaseClientProvider.client).loadCatalog()
+                    if (catalog.products.isNotEmpty()) {
+                        menuProducts = catalog.products
+                        menuCategories = catalog.categories
+                        catalogFromServer = true
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w(
+                        "SushiTimeCatalog",
+                        "Could not refresh the customer catalog.",
+                        error
+                    )
+                }
+                delay(30_000)
+            }
+        }
+    }
+
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("sushi_time_local_v1", android.content.Context.MODE_PRIVATE)
