@@ -43,7 +43,6 @@ class AdminBackend(context: Context) {
 class AdminRepository(private val client: SupabaseClient) {
     private companion object {
         const val ADMIN_LOGIN = "admin"
-        const val ADMIN_PASSWORD = "12345"
         const val ADMIN_AUTH_EMAIL = "sushi-time-admin@mippqlesmzltfrnwzovp.supabase.co"
         const val ADMIN_AUTH_PASSWORD_PREFIX = "SushiTimeAdmin#"
     }
@@ -58,8 +57,8 @@ class AdminRepository(private val client: SupabaseClient) {
      * The internal email is never shown or requested in the Android UI.
      */
     suspend fun loginWithAdminCredentials(username: String, password: String): AdminMembership {
-        require(username.trim() == ADMIN_LOGIN && password == ADMIN_PASSWORD) {
-            "Неверный логин или пароль."
+        require(username.trim() == ADMIN_LOGIN && password.isNotEmpty()) {
+            "Введи логин и пароль."
         }
 
         client.auth.loginWith(Email) {
