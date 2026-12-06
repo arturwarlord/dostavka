@@ -6,9 +6,8 @@ import com.sushitime.admin.security.AdminAuthStorage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.FlowType
-import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.providers.builtin.OTP
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
@@ -42,23 +41,38 @@ class AdminBackend(context: Context) {
 }
 
 class AdminRepository(private val client: SupabaseClient) {
+    private companion object {
+        const val ADMIN_LOGIN = "admin"
+        const val ADMIN_PASSWORD = "12345"
+        const val ADMIN_AUTH_EMAIL = "sushi-time-admin@mippqlesmzltfrnwzovp.supabase.co"
+        const val ADMIN_AUTH_PASSWORD_PREFIX = "SushiTimeAdmin#"
+    }
+
     suspend fun awaitInitialization() = client.auth.awaitInitialization()
     fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
     fun currentEmail(): String? = client.auth.currentUserOrNull()?.email
 
-    suspend fun sendEmailCode(email: String) {
-        client.auth.signInWith(OTP) {
-            this.email = email.trim().lowercase()
-            createUser = false
+    /**
+     * The admin screen accepts a fixed username/password. They map to a dedicated
+     * Supabase Auth account so all catalog/order RLS policies remain enforced.
+     * The internal email is never shown or requested in the Android UI.
+     */
+    suspend fun loginWithAdminCredentials(username: String, password: String): AdminMembership {
+        require(username.trim() == ADMIN_LOGIN && password == ADMIN_PASSWORD) {
+            "Неверный логин или пароль."
         }
-    }
 
-    suspend fun verifyEmailCode(email: String, token: String) {
-        client.auth.verifyEmailOtp(
-            type = OtpType.Email.EMAIL,
-            email = email.trim().lowercase(),
-            token = token.trim()
-        )
+        client.auth.loginWith(Email) {
+            email = ADMIN_AUTH_EMAIL
+            this.password = ADMIN_AUTH_PASSWORD_PREFIX + password
+        }
+
+        val membership = loadMembership()
+        if (membership == null || !membership.isActive) {
+            client.auth.signOut()
+            throw IllegalStateException("Для этой учётной записи не выданы права администратора.")
+        }
+        return membership
     }
 
     suspend fun loadMembership(): AdminMembership? =
