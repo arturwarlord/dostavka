@@ -124,6 +124,7 @@ private fun AdminGate(backend: AdminBackend) {
     var loading by remember { mutableStateOf(true) }
     var role by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
+    var isUnlocked by remember { mutableStateOf(false) }
     var gateError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(backend) {
@@ -134,6 +135,9 @@ private fun AdminGate(backend: AdminBackend) {
                 if (membership != null && membership.isActive) {
                     role = membership.role
                     email = backend.repository.currentEmail().orEmpty()
+                    // Debug builds require the local test PIN on each app launch.
+                    // Production builds retain the usual secure session restore.
+                    isUnlocked = !BuildConfig.DEBUG
                 } else {
                     backend.repository.signOut()
                     gateError = "Для этого аккаунта не выданы права администратора."
@@ -150,30 +154,171 @@ private fun AdminGate(backend: AdminBackend) {
 
     when {
         loading -> LoadingScreen("Подключаемся к Sushi_Time…")
+        BuildConfig.DEBUG && role != null && !isUnlocked -> AdminDebugLoginScreen(
+            backend = backend,
+            email = email,
+            onUnlocked = { freshRole ->
+                role = freshRole
+                isUnlocked = true
+                gateError = null
+            },
+            onUseEmailLogin = {
+                scope.launch {
+                    loading = true
+                    gateError = null
+                    try {
+                        backend.repository.signOut()
+                        role = null
+                        email = ""
+                        isUnlocked = false
+                    } catch (_: Exception) {
+                        gateError = "Не удалось сменить аккаунт. Попробуй ещё раз."
+                    } finally {
+                        loading = false
+                    }
+                }
+            }
+        )
         role == null -> AdminLoginScreen(
             backend = backend,
             initialMessage = gateError,
             onAuthorized = { newRole ->
                 role = newRole
                 email = backend.repository.currentEmail().orEmpty()
+                isUnlocked = true
                 gateError = null
             }
         )
+        !isUnlocked -> LoadingScreen("Проверяем доступ…")
         else -> AdminDashboard(
             backend = backend,
             email = email,
             role = role.orEmpty(),
             onLogout = {
-                scope.launch {
-                    try {
-                        backend.repository.signOut()
-                        role = null
-                        email = ""
-                    } catch (_: Exception) {
-                        gateError = "Не удалось завершить сеанс. Попробуй ещё раз."
+                if (BuildConfig.DEBUG) {
+                    // In test builds this is a local lock, not a Supabase sign-out.
+                    isUnlocked = false
+                } else {
+                    scope.launch {
+                        try {
+                            backend.repository.signOut()
+                            role = null
+                            email = ""
+                            isUnlocked = false
+                        } catch (_: Exception) {
+                            gateError = "Не удалось завершить сеанс. Попробуй ещё раз."
+                        }
                     }
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun AdminDebugLoginScreen(
+    backend: AdminBackend,
+    email: String,
+    onUnlocked: (String) -> Unit,
+    onUseEmailLogin: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var login by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        Modifier.fillMaxSize().background(Bg).verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(62.dp).background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4A2517), Panel)),
+                RoundedCornerShape(18.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) { Text("🍣", fontSize = 32.sp) }
+        Spacer(Modifier.height(22.dp))
+        Text("Sushi_Time", color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Панель управления", color = Orange, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(10.dp))
+        Text("Тестовый вход на этом устройстве", color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text("Администратор: $email", color = TextDim, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+        OutlinedTextField(
+            value = login,
+            onValueChange = { login = it.take(64); error = null },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            enabled = !loading,
+            label = { Text("Логин") },
+            placeholder = { Text("admin") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            shape = RoundedCornerShape(14.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it.take(64); error = null },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            enabled = !loading,
+            label = { Text("Пароль") },
+            placeholder = { Text("Введите пароль") },
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            shape = RoundedCornerShape(14.dp)
+        )
+        if (error != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(error.orEmpty(), color = Red, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = {
+                if (loading) return@Button
+                if (!BuildConfig.DEBUG || login.trim() != "admin" || password != "12345") {
+                    error = "Неверный логин или пароль."
+                    return@Button
+                }
+                scope.launch {
+                    loading = true
+                    error = null
+                    try {
+                        val membership = backend.repository.loadMembership()
+                        require(membership != null && membership.isActive) {
+                            "Права администратора не найдены или отключены. Войди по рабочей почте."
+                        }
+                        onUnlocked(membership.role)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (exception: Exception) {
+                        error = exception.message ?: "Не удалось проверить доступ."
+                    } finally {
+                        loading = false
+                    }
+                }
+            },
+            enabled = !loading && login.isNotBlank() && password.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Bg),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = Bg, strokeWidth = 2.dp)
+            else Text("Войти", fontWeight = FontWeight.Bold)
+        }
+        TextButton(
+            onClick = onUseEmailLogin,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) { Text("Сменить аккаунт / войти по почте", color = Orange) }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Быстрый пароль работает только в тестовой сборке и открывает уже подтверждённую сессию Supabase. Права доступа проверяются на сервере.",
+            color = TextDim,
+            fontSize = 11.sp,
+            lineHeight = 16.sp
         )
     }
 }
@@ -314,7 +459,9 @@ private fun AdminDashboard(
                 Text("Sushi_Time", color = TextMain, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                 Text("АДМИНИСТРАТИВНАЯ ПАНЕЛЬ · ${roleLabel(role)}", color = TextDim, fontSize = 9.sp, letterSpacing = 0.8.sp)
             }
-            TextButton(onClick = onLogout) { Text("Выйти", color = Orange) }
+            TextButton(onClick = onLogout) {
+                Text(if (BuildConfig.DEBUG) "Заблокировать" else "Выйти", color = Orange)
+            }
         }
         Divider(color = PanelRaised)
         TabRow(selectedTabIndex = tab, containerColor = Bg, contentColor = Orange) {
