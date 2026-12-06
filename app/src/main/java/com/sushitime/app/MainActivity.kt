@@ -108,6 +108,7 @@ import com.sushitime.app.ui.theme.ManropeFamily
 import com.sushitime.app.ui.theme.SushiTypography
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sushitime.app.data.AuthValidation
@@ -122,10 +123,14 @@ import com.sushitime.app.data.remote.AuthRepository
 import com.sushitime.app.data.remote.AuthProfile
 import com.sushitime.app.data.remote.CatalogRepository
 import com.sushitime.app.data.remote.OrderRepository
+import com.sushitime.app.data.remote.CustomerOrder
+import com.sushitime.app.data.remote.CustomerOrderItem
 import com.sushitime.app.data.remote.SupabaseClientProvider
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
+import java.text.NumberFormat
+import java.util.Locale
 import java.net.URL
 
 private val Background = Color(0xFF0D0D0F)
@@ -467,7 +472,11 @@ private fun SushiTimeApp() {
                             orderDraft = OrderDraft()
                             preferences.edit().remove("order_comment").apply()
                         },
-                        onBack = { showCheckout = false }
+                        onBack = { showCheckout = false },
+                        onViewOrders = {
+                            showCheckout = false
+                            selectedTab = AppTab.Orders
+                        }
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
                         products = menuProducts,
@@ -534,7 +543,12 @@ private fun SushiTimeApp() {
                             preferences.edit().remove("order_comment").apply()
                         }
                     )
-                    selectedTab == AppTab.Orders -> OrdersScreen()
+                    selectedTab == AppTab.Orders -> OrdersScreen(
+                        isAuthenticated = isAuthenticated,
+                        authReady = authReady,
+                        repository = orderRepository,
+                        onSignIn = { showAuthFlow = true }
+                    )
                     selectedTab == AppTab.Profile -> ProfileScreen(
                         favoriteCount = favorites.size,
                         isAuthenticated = isAuthenticated,
@@ -1901,7 +1915,8 @@ private fun CheckoutScreen(
     onSignIn: () -> Unit,
     onSubmit: suspend (requestId: String, draft: OrderDraft, items: List<Pair<Food, Int>>) -> String,
     onOrderSubmitted: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onViewOrders: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var showValidationErrors by remember { mutableStateOf(false) }
@@ -2219,7 +2234,7 @@ private fun CheckoutScreen(
 
     createdOrderId?.let { orderId ->
         AlertDialog(
-            onDismissRequest = { createdOrderId = null; onBack() },
+            onDismissRequest = { createdOrderId = null; onViewOrders() },
             containerColor = Elevated,
             title = { Text("Заказ отправлен", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -2230,7 +2245,7 @@ private fun CheckoutScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { createdOrderId = null; onBack() },
+                    onClick = { createdOrderId = null; onViewOrders() },
                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
                 ) { Text("Готово") }
             }
