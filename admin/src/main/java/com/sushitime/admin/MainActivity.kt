@@ -132,6 +132,7 @@ private fun AdminApp(context: android.content.Context) {
 
 @Composable
 private fun AdminGate(backend: AdminBackend) {
+    val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var role by remember { mutableStateOf<String?>(null) }
     var email by remember { mutableStateOf("") }
@@ -213,9 +214,16 @@ private fun AdminGate(backend: AdminBackend) {
                     isUnlocked = false
                 } else {
                     // Production logout clears the actual Supabase session.
-                    role = null
-                    email = ""
-                    isUnlocked = false
+                    scope.launch {
+                        try {
+                            backend.repository.signOut()
+                            role = null
+                            email = ""
+                            isUnlocked = false
+                        } catch (_: Exception) {
+                            gateError = "Не удалось завершить сеанс. Попробуй ещё раз."
+                        }
+                    }
                 }
             }
         )
@@ -867,7 +875,7 @@ private fun ProductEditorDialog(
                 uploadingImage = true
                 localError = null
                 try {
-                    val mimeType = context.contentResolver.getType(uri)?.substringBefore(';')?.lowercase()
+                    val mimeType = context.contentResolver.getType(uri)?.substringBefore(';')?.lowercase().orEmpty()
                     require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) {
                         "Выбери изображение JPG, PNG или WebP."
                     }
@@ -892,7 +900,7 @@ private fun ProductEditorDialog(
                         val options = BitmapFactory.Options().apply { inSampleSize = 3 }
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                     } ?: error("Файл не удалось распознать как изображение.")
-                    val uploadedPath = backend.repository.uploadProductImage(id, bytes, mimeType.orEmpty())
+                    val uploadedPath = backend.repository.uploadProductImage(id, bytes, mimeType)
                     imageStoragePath = uploadedPath
                     imagePreview = preview
                 } catch (cancelled: CancellationException) {
