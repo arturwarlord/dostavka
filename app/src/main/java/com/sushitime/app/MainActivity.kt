@@ -248,6 +248,8 @@ private fun SushiTimeApp() {
     var profileName by remember { mutableStateOf("") }
     var sessionPhone by remember { mutableStateOf("") }
     var sessionEmail by remember { mutableStateOf("") }
+    var customerOrders by remember { mutableStateOf<List<CustomerOrder>>(emptyList()) }
+    val appScope = rememberCoroutineScope()
 
     LaunchedEffect(authRepository) {
         try {
@@ -280,6 +282,23 @@ private fun SushiTimeApp() {
             authReady = true
         }
     }
+    LaunchedEffect(authReady, isAuthenticated, orderRepository) {
+        if (!authReady || !isAuthenticated || orderRepository == null) {
+            customerOrders = emptyList()
+            return@LaunchedEffect
+        }
+        while (true) {
+            try {
+                customerOrders = orderRepository.loadMyOrders()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("SushiTimeOrders", "Could not refresh customer orders.", error)
+            }
+            delay(15_000)
+        }
+    }
+
     var orderDraft by remember {
         mutableStateOf(
             OrderDraft(
@@ -467,20 +486,31 @@ private fun SushiTimeApp() {
                                 ?: error("Подключение к серверу недоступно.")
                             repository.createOrder(requestId, draft, items)
                         },
-                        onOrderSubmitted = {
+                        onOrderSubmitted = { _ ->
                             cart.clear()
                             orderDraft = OrderDraft()
                             preferences.edit().remove("order_comment").apply()
+                            appScope.launch {
+                                try {
+                                    customerOrders = orderRepository?.loadMyOrders().orEmpty()
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    Log.w("SushiTimeOrders", "Could not refresh orders after checkout.", error)
+                                }
+                            }
                         },
                         onBack = { showCheckout = false },
-                        onViewOrders = {
+                        onGoHome = {
                             showCheckout = false
-                            selectedTab = AppTab.Orders
+                            selectedTab = AppTab.Home
                         }
                     )
                     selectedTab == AppTab.Home -> HomeScreen(
                         products = menuProducts,
                         catalogFromServer = catalogFromServer,
+                        activeOrder = customerOrders.firstOrNull { it.status != "completed" && it.status != "cancelled" },
+                        onOrderTrackingClick = { selectedTab = AppTab.Orders },
                         cartCount = cartCount,
                         cart = cart,
                         favorites = favorites,
@@ -664,6 +694,8 @@ private fun BrandHeader(onNotifications: () -> Unit) {
 private fun HomeScreen(
     products: List<Food>,
     catalogFromServer: Boolean,
+    activeOrder: CustomerOrder?,
+    onOrderTrackingClick: () -> Unit,
     cartCount: Int,
     cart: Map<String, Int>,
     favorites: List<String>,
@@ -698,6 +730,14 @@ private fun HomeScreen(
                     Text("Выберите адрес доставки", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = TextSecondary)
+            }
+        }
+        if (activeOrder != null) {
+            item {
+                ActiveOrderHomeCard(
+                    order = activeOrder,
+                    onClick = onOrderTrackingClick
+                )
             }
         }
         item {
@@ -764,6 +804,67 @@ private fun HomeScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ActiveOrderHomeCard(
+    order: CustomerOrder,
+    onClick: () -> Unit
+) {
+    val stages = if (order.fulfillmentMethod == "delivery") {
+        listOf("pending", "confirmed", "preparing", "ready", "delivering")
+    } else {
+        listOf("pending", "confirmed", "preparing", "ready")
+    }
+    val currentStage = stages.indexOf(order.status).coerceAtLeast(0)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.35f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("ВАШ ЗАКАЗ", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(
+                        "#${order.id.take(8).uppercase()}",
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                CustomerOrderStatus(status = order.status)
+                Spacer(Modifier.width(5.dp))
+                Icon(Icons.Filled.ArrowForward, contentDescription = "Отследить заказ", tint = Accent, modifier = Modifier.size(18.dp))
+            }
+            Text(
+                customerOrderStatusDescription(order),
+                color = TextSecondary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                stages.forEachIndexed { index, _ ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(if (index <= currentStage) Accent else Stroke)
+                    )
+                }
+            }
+            Text("Нажмите, чтобы открыть отслеживание", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1090,12 +1191,6 @@ private fun FoodArtwork(food: Food, modifier: Modifier = Modifier, large: Boolea
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Box(
-                modifier = Modifier
-                    .size(if (large) 105.dp else 64.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0x66FF8C45), Color.Transparent)))
-            )
             Text(food.emoji, fontSize = if (large) 62.sp else 37.sp)
         }
 
@@ -1916,7 +2011,7 @@ private fun CheckoutScreen(
     onSubmit: suspend (requestId: String, draft: OrderDraft, items: List<Pair<Food, Int>>) -> String,
     onOrderSubmitted: (String) -> Unit,
     onBack: () -> Unit,
-    onViewOrders: () -> Unit
+    onGoHome: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var showValidationErrors by remember { mutableStateOf(false) }
@@ -2234,7 +2329,7 @@ private fun CheckoutScreen(
 
     createdOrderId?.let { orderId ->
         AlertDialog(
-            onDismissRequest = { createdOrderId = null; onViewOrders() },
+            onDismissRequest = { createdOrderId = null; onGoHome() },
             containerColor = Elevated,
             title = { Text("Заказ отправлен", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -2245,9 +2340,9 @@ private fun CheckoutScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { createdOrderId = null; onViewOrders() },
+                    onClick = { createdOrderId = null; onGoHome() },
                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background)
-                ) { Text("Готово") }
+                ) { Text("На главную") }
             }
         )
     }
