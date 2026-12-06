@@ -61,7 +61,7 @@ class AdminRepository(private val client: SupabaseClient) {
             "Введи логин и пароль."
         }
 
-        client.auth.loginWith(Email) {
+        client.auth.signInWith(Email) {
             email = ADMIN_AUTH_EMAIL
             this.password = ADMIN_AUTH_PASSWORD_PREFIX + password
         }
