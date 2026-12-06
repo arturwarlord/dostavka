@@ -1,6 +1,9 @@
 package com.sushitime.admin
 
 import android.os.Bundle
+import android.os.Build
+import android.content.Context
+import android.graphics.ImageDecoder
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -81,6 +84,63 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.text.NumberFormat
 import java.util.Locale
+
+private data class PreparedProductImage(
+    val bitmap: Bitmap,
+    val bytes: ByteArray
+)
+
+/**
+ * Normalizes phone/gallery images (including HEIC on Android 9+) to a
+ * reasonably sized JPEG so the Storage bucket receives a predictable format.
+ */
+private fun prepareProductImage(context: Context, uri: Uri): PreparedProductImage {
+    val resolver = context.contentResolver
+    val maxDimension = 1600
+
+    val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val source = ImageDecoder.createSource(resolver, uri)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val width = info.size.width
+            val height = info.size.height
+            val scale = minOf(1.0, maxDimension.toDouble() / maxOf(width, height))
+            if (scale < 1.0) {
+                decoder.setTargetSize(
+                    (width * scale).toInt().coerceAtLeast(1),
+                    (height * scale).toInt().coerceAtLeast(1)
+                )
+            }
+        }
+    } else {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: error("Не удалось открыть выбранное фото.")
+        var sample = 1
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: error("Не удалось прочитать фото. Попробуй JPG или PNG.")
+    }
+
+    val output = ByteArrayOutputStream()
+    var quality = 88
+    do {
+        output.reset()
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) {
+            "Не удалось подготовить фотографию."
+        }
+        quality -= 8
+    } while (output.size() > 4_700_000 && quality >= 48)
+
+    val bytes = output.toByteArray()
+    require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) {
+        "Не удалось уменьшить фото до 5 МБ. Выбери другое изображение."
+    }
+    return PreparedProductImage(bitmap, bytes)
+}
 
 private val Bg = Color(0xFF0D0D0F)
 private val Panel = Color(0xFF1B1B1F)
@@ -688,34 +748,16 @@ private fun ProductEditorDialog(
                 uploadingImage = true
                 localError = null
                 try {
-                    val mimeType = context.contentResolver.getType(uri)?.substringBefore(';')?.lowercase().orEmpty()
-                    require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) {
-                        "Выбери изображение JPG, PNG или WebP."
+                    val prepared = withContext(Dispatchers.IO) {
+                        prepareProductImage(context, uri)
                     }
-                    val bytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = ByteArrayOutputStream()
-                            val buffer = ByteArray(8 * 1024)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= 5 * 1024 * 1024) {
-                                    "Размер изображения не должен превышать 5 МБ."
-                                }
-                                output.write(buffer, 0, count)
-                            }
-                            output.toByteArray()
-                        } ?: error("Не удалось открыть выбранное изображение.")
-                    }
-                    val preview = withContext(Dispatchers.IO) {
-                        val options = BitmapFactory.Options().apply { inSampleSize = 3 }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                    } ?: error("Файл не удалось распознать как изображение.")
-                    val uploadedPath = backend.repository.uploadProductImage(id, bytes, mimeType)
+                    val uploadedPath = backend.repository.uploadProductImage(
+                        id,
+                        prepared.bytes,
+                        "image/jpeg"
+                    )
                     imageStoragePath = uploadedPath
-                    imagePreview = preview
+                    imagePreview = prepared.bitmap
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (exception: Exception) {
@@ -762,6 +804,7 @@ private fun ProductEditorDialog(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().height(150.dp).padding(vertical = 3.dp)
                     )
+                    Text("Фото загружено. Нажми «Сохранить», чтобы привязать его к товару.", color = Green, fontSize = 11.sp)
                 } else if (!imageStoragePath.isNullOrBlank()) {
                     Text("Фото уже загружено. Можно выбрать новое.", color = Green, fontSize = 11.sp)
                 } else {
