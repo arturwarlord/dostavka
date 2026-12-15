@@ -94,26 +94,26 @@
     "minimumInteractiveHeightPx": 44,
     "mobileNavigationHeightPx": 67,
     "heroMode": "full-screen",
-    "heroHeight": "100svh minus sticky desktop header; mobile viewport minus header and bottom navigation"
+    "heroHeight": "100svh minus sticky desktop header; mobile viewport minus header and bottom navigation",
+    "headerHeight": "64px",
+    "homeHero": "full-width cinematic photo; 580–735px desktop, responsive viewport height on mobile",
+    "heroComposition": "dark empty text field left, sharp food photograph right, warm side glow, benefits panel overlapping lower edge",
+    "homepageContentWidth": "1480px",
+    "categoryGridDesktop": 5
   },
   "imagery": {
-    "hero": "large right-aligned isolated food photograph, dark cinematic background, soft warm rim light and restrained steam",
-    "productCard": "4:3 real catalog photo",
-    "category": "square crop or clear category symbol",
-    "treatment": "warm side light, dark neutral background, natural ingredient color",
-    "avoid": [
-      "text baked into image",
-      "watermarks",
-      "placeholder food not in catalog",
-      "collage screenshot as product photography"
-    ]
+    "hero": "large 16:9 baked-roll photograph with natural steam, plate and garnish; source image itself stays sharp and unfiltered",
+    "categoryCards": "local food thumbnails on the right edge of each dark card",
+    "productCards": "Supabase storage image first; local product/category fallback second"
   },
   "motion": {
     "hoverMs": 180,
     "screenTransitionMs": 220,
     "cartFeedback": "subtle scale and immediate badge update",
-    "reducedMotion": "respect prefers-reduced-motion",
-    "smoke": "subtle ambient layered gradients with slow drift; disable under prefers-reduced-motion"
+    "reducedMotion": "disable nonessential animation under prefers-reduced-motion",
+    "smoke": "subtle ambient layered gradients with slow drift; disable under prefers-reduced-motion",
+    "hero": "subtle background and ember ambience only; no blur filter or mask on food photography",
+    "carousel": "fade transition, arrows, dots, touch swipe; initial slide 2 (baked rolls)"
   },
   "components": {
     "primaryButton": "Orange fill, dark high-contrast label, 13px radius",
@@ -123,5 +123,15 @@
     "navigation": "Desktop top navigation; compact fixed bottom navigation on mobile",
     "formField": "Graphite fill, 1px divider border, 14px radius, visible label",
     "orderStatus": "Text label and step indicator; status must match server value"
+  },
+  "color": {
+    "background": "#050505",
+    "surface": "#111112",
+    "surfaceRaised": "#19191b",
+    "line": "#29292b",
+    "primaryText": "#f7f5f2",
+    "secondaryText": "#c0bbb6",
+    "accent": "#ff6b0b",
+    "accentHover": "#ff8b20"
   }
 }
