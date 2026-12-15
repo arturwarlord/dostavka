@@ -110,3 +110,29 @@
 - Use small, local wisps (for example `steam-wisps.svg`) over the food area. Their blur/noise filters must apply only to the SVG paths.
 - Do not apply `mix-blend-mode:lighten`, blur, soft masks, or filter stacks to the main food image unless a specific asset requires them.
 - Food image should be shown without an active zoom animation; preserve detail during slide transitions.
+
+## 15. Complete cinematic storefront theme — approved screenshot
+
+The client site uses a single coherent black-and-ember visual system across all pages. The supplied visual reference is the authority for styling.
+
+### Global frame
+- Header is a 64px near-black strip, logo at left, pill navigation centered, search/profile/cart controls at right.
+- Page backdrop is near-black (#050505) with restrained warm orange ambient glows near the outer edges.
+- Panels are charcoal with fine warm-grey borders; orange is reserved for primary actions, active navigation, and small highlights.
+
+### Home hero
+- Full bleed, edge-to-edge photographic carousel directly under the header. Desktop hero height is clamped around 580–735px; mobile uses available viewport height.
+- Current initial state is slide 02/04, "Запечённые роллы".
+- Image resource: `sites/client/assets/promo/hero-baked-rolls.webp`. It fills the right 76% of the desktop hero and keeps the natural steam in the photographic scene.
+- The image must never have CSS blur, Gaussian blur, soft masks, blend mode, or filter effects applied to it. Do not cover it with broad blurred smoke gradients.
+- Left side stays nearly black for the promotional eyebrow, two-line headline, orange italic accent line, subtitle and orange CTA.
+- Top-right brand stamp and vertical collection label remain restrained, using translucent black surfaces and thin borders.
+- Controls sit near lower left and right edges. Carousel retains arrows, dots, manual controls, touch swipe and automatic switching.
+- Benefits panel overlaps the lower hero border, centered at about 72% page width. Three items: fast delivery, promotions/sets, and payment methods.
+- Category heading begins after the overlapping benefit panel; desktop category cards use a five-column grid with dark surfaces and food imagery on the right.
+- Popular products and the rest of the site use the same surface, border, typography and orange-accent system.
+
+### Other storefront pages
+- Menu, product details, favourites, cart, checkout, orders, account and dialogs must inherit the same black/charcoal/orange theme.
+- Keep existing data, prices, authentication, cart, order and Supabase logic unchanged while styling.
+- Respect reduced-motion preferences.
