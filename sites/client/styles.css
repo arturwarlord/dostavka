@@ -742,3 +742,56 @@ body{overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){
   .promo-smoke,.promo-embers,.promo-slide-decor,.promo-slide.is-active .promo-slide-image{animation:none!important}
 }
+
+/* Steam correction: the old diffuse layers are removed; only the SVG's own wisps are softened */
+.promo-smoke{display:none!important;filter:none!important;backdrop-filter:none!important}
+.promo-slide-image{
+  filter:none!important;
+  mix-blend-mode:normal!important;
+  mask-image:none!important;
+  -webkit-mask-image:none!important;
+  opacity:1!important;
+  transform:none;
+  object-fit:contain;
+  border-radius:0;
+  box-shadow:0 28px 65px #0008;
+}
+.promo-slide.is-active .promo-slide-image{animation:none!important;transform:none!important}
+.promo-steam-wisps{
+  position:absolute;
+  z-index:5;
+  top:-5%;
+  right:24%;
+  width:min(35%,520px);
+  height:82%;
+  object-fit:contain;
+  opacity:.64;
+  pointer-events:none;
+  mix-blend-mode:screen;
+  filter:none!important;
+  transform-origin:50% 70%;
+  animation:steamWispDrift 15s ease-in-out infinite alternate;
+}
+@keyframes steamWispDrift{
+  0%{transform:translate3d(-1.5%,2%,0) rotate(-1.2deg);opacity:.48}
+  50%{transform:translate3d(1%, -1%,0) rotate(.7deg);opacity:.68}
+  100%{transform:translate3d(-.5%,-3%,0) rotate(-.5deg);opacity:.54}
+}
+.promo-slide-copy{z-index:7}
+.promo-slider-bottom{z-index:8}
+@media(max-width:980px){
+  .promo-slide-image{filter:none!important;mask-image:none!important;-webkit-mask-image:none!important}
+  .promo-steam-wisps{right:18%;width:43%;height:72%;opacity:.48}
+}
+@media(max-width:680px){
+  .promo-slide-image{
+    filter:none!important;
+    mask-image:none!important;
+    -webkit-mask-image:none!important;
+    opacity:1!important;
+  }
+  .promo-steam-wisps{top:33%;right:5%;width:62%;height:48%;opacity:.48}
+}
+@media(prefers-reduced-motion:reduce){
+  .promo-steam-wisps{animation:none!important}
+}
