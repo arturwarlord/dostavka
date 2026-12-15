@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 720" fill="none">
+  <defs>
+    <linearGradient id="steam" x1="0" y1="720" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6eee7" stop-opacity="0"/>
+      <stop offset=".18" stop-color="#f6eee7" stop-opacity=".12"/>
+      <stop offset=".52" stop-color="#fff5ec" stop-opacity=".48"/>
+      <stop offset=".82" stop-color="#fff8f1" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#fff8f1" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ember" x1="0" y1="650" x2="0" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff9a5c" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#ffb17a" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#ffe2c9" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="wisps" x="-35%" y="-20%" width="170%" height="145%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".012 .026" numOctaves="2" seed="17" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="G" result="warped"/>
+      <feGaussianBlur in="warped" stdDeviation="1.7"/>
+    </filter>
+    <filter id="soft" x="-25%" y="-20%" width="150%" height="145%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#soft)" opacity=".34" stroke="url(#steam)" stroke-linecap="round">
+    <path d="M142 720C85 628 217 570 166 480S86 345 164 258 238 145 198 65" stroke-width="36"/>
+    <path d="M330 720C390 626 270 555 331 455S458 330 377 235 337 126 411 20" stroke-width="42"/>
+    <path d="M510 720C444 628 558 570 520 470S456 347 532 262 582 154 540 80" stroke-width="29"/>
+  </g>
+  <g filter="url(#wisps)" stroke="url(#steam)" stroke-linecap="round">
+    <path d="M142 720C85 628 217 570 166 480S86 345 164 258 238 145 198 65" stroke-width="21" opacity=".54"/>
+    <path d="M330 720C390 626 270 555 331 455S458 330 377 235 337 126 411 20" stroke-width="25" opacity=".48"/>
+    <path d="M510 720C444 628 558 570 520 470S456 347 532 262 582 154 540 80" stroke-width="16" opacity=".42"/>
+    <path d="M235 710C295 624 207 550 246 465S323 360 281 286 276 178 322 126" stroke-width="9" opacity=".48"/>
+    <path d="M430 690C376 620 466 545 438 476S389 377 435 315 477 238 458 185" stroke-width="8" opacity=".42"/>
+  </g>
+  <g stroke="url(#ember)" stroke-linecap="round" filter="url(#wisps)">
+    <path d="M80 690C30 590 148 523 111 435S67 324 111 258" stroke-width="7" opacity=".58"/>
+    <path d="M570 680C620 578 523 520 560 432S598 340 562 276" stroke-width="6" opacity=".48"/>
+  </g>
+</svg>
