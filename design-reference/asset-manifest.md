@@ -57,3 +57,8 @@
 | Dragon fallback | `sites/client/assets/products/dragon.webp` | Фото для позиции «Дракон» |
 | California fallback | `sites/client/assets/products/california.webp` | Фото для позиции «Калифорния» |
 | Category fallbacks | `sites/client/assets/promo/` | Локальные фото для роллов, пиццы, вока и сетов |
+
+## Atmosphere resources
+| Asset | Path | Purpose |
+|---|---|---|
+| Steam wisps | `sites/client/assets/promo/steam-wisps.svg` | Localized narrow steam strands; effects are confined to the SVG only, not the underlying food photo |
