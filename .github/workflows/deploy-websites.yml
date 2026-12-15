@@ -1,0 +1,54 @@
+name: Deploy Sushi_Time websites
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "sites/client/**"
+      - "sites/admin/**"
+      - ".github/workflows/deploy-websites.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Assemble two separate sites
+        run: |
+          mkdir -p dist/client dist/admin
+          cp -R sites/client/. dist/client/
+          cp -R sites/admin/. dist/admin/
+          touch dist/.nojekyll
+          test -f dist/client/index.html
+          test -f dist/admin/index.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
