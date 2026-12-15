@@ -87,6 +87,11 @@ function productsPage(){
     '</tbody></table></div></section>';
 }
 function categoryName(id){return state.categories.find(c=>c.id===id)?.name||id;}
+function categoriesPage(){
+  return '<div class="page-head"><div><h2>Категории</h2><p>Разделы каталога клиентского сайта</p></div>'+(isManager()?'<button class="primary-button" data-action="new-category">＋ Добавить категорию</button>':'')+'</div><section class="panel"><div class="table-wrap"><table><thead><tr><th>Название</th><th>ID</th><th>Блюд</th><th>Видимость</th><th></th></tr></thead><tbody>'+
+    state.categories.map(c=>'<tr><td><span class="table-main">'+esc(c.name)+'</span></td><td><span class="subtle">'+esc(c.id)+'</span></td><td>'+state.products.filter(p=>p.category_id===c.id).length+'</td><td><span class="status '+(c.is_active?'completed':'cancelled')+'">'+(c.is_active?'Активна':'Скрыта')+'</span></td><td>'+(isManager()?'<button class="table-action" data-action="toggle-category" data-id="'+esc(c.id)+'">'+(c.is_active?'Скрыть':'Показать')+'</button>':'—')+'</td></tr>').join("")+
+    '</tbody></table></div></section>';
+}
 function promotionsPage(){
   return '<div class="page-head"><div><h2>Акции и баннеры</h2><p>Управление промо-блоками на клиентском сайте</p></div>'+(isManager()?'<button class="primary-button" data-action="new-promotion">＋ Новая акция</button>':'')+'</div><section class="panel"><div class="table-wrap"><table><thead><tr><th>Акция</th><th>Категория</th><th>Период</th><th>Статус</th><th></th></tr></thead><tbody>'+
     (state.promotions.length?state.promotions.map(p=>'<tr><td><span class="table-main">'+esc(p.title)+'</span><div class="table-sub">'+esc(p.subtitle)+'</div></td><td>'+esc(p.target_category_id?categoryName(p.target_category_id):"—")+'</td><td>'+(p.starts_at?new Date(p.starts_at).toLocaleDateString("ru-RU"):"Без даты")+' — '+(p.ends_at?new Date(p.ends_at).toLocaleDateString("ru-RU"):"Без даты")+'</td><td><span class="status '+(p.is_active?"completed":"cancelled")+'">'+(p.is_active?"Активна":"Выключена")+'</span></td><td>'+(isManager()?'<button class="table-action" data-action="edit-promotion" data-id="'+esc(p.id)+'">Изменить</button>':'—')+'</td></tr>').join(""):'<tr><td colspan="5"><div class="empty"><b>Акций пока нет</b>Добавьте первое предложение ресторана.</div></td></tr>')+
@@ -94,11 +99,11 @@ function promotionsPage(){
 }
 function render(){
   if(!state.user){loginPage();return;}
-  const pages={overview:"Обзор",orders:"Заказы",products:"Меню",promotions:"Акции"};
-  const body=state.page==="overview"?dashboard():state.page==="orders"?ordersPage():state.page==="products"?productsPage():promotionsPage();
+  const pages={overview:"Обзор",orders:"Заказы",products:"Меню",categories:"Категории",promotions:"Акции"};
+  const body=state.page==="overview"?dashboard():state.page==="orders"?ordersPage():state.page==="products"?productsPage():state.page==="categories"?categoriesPage():promotionsPage();
   app.innerHTML='<div class="app-shell"><aside class="sidebar"><div class="brand"><span class="brand-mark">寿</span><span>Sushi_<b>Time</b></span></div><div class="sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>'+
     '<button class="side-link '+(state.page==="overview"?"active":"")+'" data-page="overview"><span>▦</span>Обзор</button><button class="side-link '+(state.page==="orders"?"active":"")+'" data-page="orders"><span>▤</span>Заказы</button>'+
-    '<div class="sidebar-label">КАТАЛОГ</div><button class="side-link '+(state.page==="products"?"active":"")+'" data-page="products"><span>🍣</span>Меню</button><button class="side-link '+(state.page==="promotions"?"active":"")+'" data-page="promotions"><span>✦</span>Акции и баннеры</button>'+
+    '<div class="sidebar-label">КАТАЛОГ</div><button class="side-link '+(state.page==="products"?"active":"")+'" data-page="products"><span>🍣</span>Меню</button><button class="side-link '+(state.page==="categories"?"active":"")+'" data-page="categories"><span>▦</span>Категории</button><button class="side-link '+(state.page==="promotions"?"active":"")+'" data-page="promotions"><span>✦</span>Акции и баннеры</button>'+
     '<div class="sidebar-spacer"></div><div class="user-block"><span class="avatar">'+esc((state.user.email||"A")[0].toUpperCase())+'</span><div><b>Администратор</b><small>'+esc(roleText())+'</small></div></div></aside>'+
     '<main class="main-area"><header class="topbar"><h1>'+esc(pages[state.page])+'</h1><div class="topbar-right"><span class="live-dot">Подключено к базе</span><button class="logout" data-action="logout">Выйти</button></div></header><div class="content">'+body+'</div></main></div>';
   const filter=$("#order-filter");if(filter)filter.value=state.orderFilter;
@@ -166,6 +171,24 @@ async function savePromotion(event,old,id){
   if(error)return toast("Не удалось сохранить акцию: "+error.message);
   closeModal();await loadAll();render();toast("Акция сохранена");
 }
+function categoryForm(){
+  openModal("Новая категория",'<form id="category-form"><div class="form-field"><label>Название категории</label><input class="field" name="name" required maxlength="60" placeholder="Например, Салаты"></div><button class="primary-button" type="submit" style="width:100%;margin-top:14px">Создать категорию</button></form>');
+  $("#category-form").addEventListener("submit",async(e)=>{
+    e.preventDefault();const name=String(new FormData(e.currentTarget).get("name")||"").trim();
+    if(name.length<2)return toast("Название слишком короткое");
+    const id="category-"+Date.now();
+    const nextOrder=Math.max(0,...state.categories.map(c=>Number(c.sort_order)||0))+1;
+    const {error}=await supabase.from("categories").insert({id,name,sort_order:nextOrder,is_active:true});
+    if(error)return toast("Не удалось создать категорию: "+error.message);
+    closeModal();await loadAll();render();toast("Категория создана");
+  });
+}
+async function toggleCategory(id){
+  const c=state.categories.find(x=>x.id===id);if(!c)return;
+  const {error}=await supabase.from("categories").update({is_active:!c.is_active}).eq("id",id);
+  if(error)return toast("Не удалось изменить категорию: "+error.message);
+  await loadAll();render();toast(c.is_active?"Категория скрыта":"Категория включена");
+}
 async function updateOrderStatus(id,status){
   if(!statuses.includes(status))return toast("Неизвестный статус");
   const {error}=await supabase.from("orders").update({status}).eq("id",id);
@@ -184,6 +207,8 @@ document.addEventListener("click",async(event)=>{
   else if(action==="order-detail")orderDetail(id);
   else if(action==="save-order-status")await updateOrderStatus(id,$("#detail-status").value);
   else if(action==="new-product")productForm(null);
+  else if(action==="new-category")categoryForm();
+  else if(action==="toggle-category")await toggleCategory(id);
   else if(action==="edit-product")productForm(state.products.find(p=>p.id===id));
   else if(action==="delete-product")await deleteProduct(id);
   else if(action==="new-promotion")promotionForm(null);
