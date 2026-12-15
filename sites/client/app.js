@@ -13,7 +13,8 @@ const statusOrder = ["pending","confirmed","preparing","ready","delivering","com
 const state = {
   page:"home", products:[], categories:[], promotions:[], cart:JSON.parse(localStorage.getItem("sushi_cart") || "{}"),
   favorites:JSON.parse(localStorage.getItem("sushi_favorites") || "[]"), user:null, profile:null, orders:[], addresses:[],
-  category:"Все", search:"", sort:"popular", authStage:"phone", authPhone:"", toastTimer:null, currentProfileTab:"profile"
+  category:"Все", search:"", sort:"popular", authStage:"phone", authPhone:"", toastTimer:null, currentProfileTab:"profile",
+  promoIndex:0, promoTimer:null, promoPauseUntil:0, promoPointerX:null, promoListenersBound:false
 };
 const view = $("#view");
 const modalRoot = $("#modal-root");
@@ -106,36 +107,89 @@ function visibleProducts() {
   if (state.sort === "name") list.sort((a,b) => a.name.localeCompare(b.name, "ru"));
   return list;
 }
-function homePage() {
-  const promo = state.promotions[0];
-  const featured = state.products.find(p => p.image_storage_path) || state.products[0];
-  const promoImg = promo ? imageUrl(promo.image_storage_path) : "";
-  const heroImg = promoImg || (featured ? imageUrl(featured.image_storage_path) : "");
-  const cats = state.categories.slice(0, 8);
-  const title = promo ? promo.title : "Японская кухня,\nкоторая радует каждый день";
-  const subtitle = promo ? promo.subtitle : "Любимые роллы, сеты и закуски — выберите своё настроение и оформите заказ в несколько касаний.";
+const PROMO_SLIDES = [
+  { eyebrow:"ХИТЫ ВЕЧЕРА", title:"Сеты для хорошего вечера", subtitle:"Любимые сочетания в одном заказе", cta:"Смотреть сеты", category:"Сеты", image:"sets-evening.webp", imagePosition:"center" },
+  { eyebrow:"ИЗ ПЕЧИ", title:"Запечённые роллы", subtitle:"Румяные и насыщенные по вкусу", cta:"Смотреть роллы", category:"Роллы", image:"baked-rolls.webp", imagePosition:"center" },
+  { eyebrow:"ДЛЯ КОМПАНИИ", title:"Пицца, которой хочется делиться", subtitle:"Добавь любимое к заказу", cta:"Выбрать пиццу", category:"Пицца", image:"pizza.webp", imagePosition:"center" },
+  { eyebrow:"ГОРЯЧЕЕ МЕНЮ", title:"Вок для вкусного перерыва", subtitle:"Горячее блюдо с ярким вкусом", cta:"Смотреть вок", category:"Вок", image:"wok.webp", imagePosition:"center" }
+];
+
+function promoCategoryName(slide) {
+  const match = state.categories.find(c => c.name.trim().toLocaleLowerCase("ru") === slide.category.toLocaleLowerCase("ru"));
+  return match ? match.name : "Все";
+}
+function promoSliderMarkup() {
+  const active = ((state.promoIndex % PROMO_SLIDES.length) + PROMO_SLIDES.length) % PROMO_SLIDES.length;
   return `
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="eyebrow"><span class="eyebrow-dot"></span>SUSHI_TIME · ДОСТАВКА</span>
-        <h1>${esc(title).replace(/\n/g, "<br>")}</h1>
-        <p>${esc(subtitle)}</p>
-        <div class="hero-actions">
-          <button class="primary-button" data-page="menu">Открыть меню <span>→</span></button>
-          <span class="hero-caption"><span class="hero-caption-mark">寿</span>Вкус начинается с выбора</span>
+    <section class="promo-slider" id="promo-slider" aria-label="Подборки Sushi_Time" aria-roledescription="карусель">
+      <div class="promo-track">
+        ${PROMO_SLIDES.map((slide, i) => `
+          <button class="promo-slide ${i === active ? "is-active" : ""}" type="button"
+            data-action="promo-go" data-category="${esc(promoCategoryName(slide))}"
+            aria-label="${esc(slide.title)} — ${esc(slide.cta)}" aria-hidden="${i !== active}">
+            <img class="promo-slide-image" src="./assets/promo/${esc(slide.image)}" alt="" ${i === active ? 'fetchpriority="high"' : 'loading="lazy"'} style="object-position:${esc(slide.imagePosition)}">
+            <span class="promo-slide-shade"></span>
+            <span class="promo-slide-decor" aria-hidden="true"></span>
+            <span class="promo-slide-copy">
+              <span class="promo-slide-eyebrow"><i></i>${esc(slide.eyebrow)}</span>
+              <span class="promo-slide-title">${esc(slide.title)}</span>
+              <span class="promo-slide-subtitle">${esc(slide.subtitle)}</span>
+              <span class="promo-slide-cta">${esc(slide.cta)} <b>→</b></span>
+            </span>
+          </button>`).join("")}
+      </div>
+      <div class="promo-slider-bottom">
+        <div class="promo-slider-dots" role="group" aria-label="Выбрать слайд">
+          ${PROMO_SLIDES.map((slide, i) => `<button type="button" class="promo-dot ${i === active ? "active" : ""}" data-action="promo-dot" data-index="${i}" aria-label="Слайд ${i + 1}" aria-current="${i === active ? "true" : "false"}"></button>`).join("")}
+        </div>
+        <span class="promo-slider-count"><b>${String(active + 1).padStart(2,"0")}</b><i>/</i>${String(PROMO_SLIDES.length).padStart(2,"0")}</span>
+        <div class="promo-slider-arrows">
+          <button type="button" class="promo-arrow" data-action="promo-prev" aria-label="Предыдущий слайд">←</button>
+          <button type="button" class="promo-arrow" data-action="promo-next" aria-label="Следующий слайд">→</button>
         </div>
       </div>
-      <div class="hero-art">
-        <div class="hero-glow"></div>
-        <div class="hero-ring"></div>
-        <div class="hero-plate">
-          ${heroImg ? '<img src="' + esc(heroImg) + '" alt="Блюда Sushi_Time">' : '<span class="hero-emoji">🍣</span>'}
-        </div>
-        <div class="hero-chip"><span class="hero-chip-icon">✦</span><span><b>Любимые блюда</b><small>в одном меню</small></span></div>
-        <span class="hero-orbit orbit-one"></span><span class="hero-orbit orbit-two"></span>
-      </div>
-      <div class="hero-index">01 <span>/</span> SUSHI_TIME</div>
-    </section>
+    </section>`;
+}
+function setPromoSlide(index, fromUser = false) {
+  state.promoIndex = (index + PROMO_SLIDES.length) % PROMO_SLIDES.length;
+  if (fromUser) state.promoPauseUntil = Date.now() + 10000;
+  render();
+}
+function syncPromoTimer() {
+  if (state.page !== "home") {
+    if (state.promoTimer) window.clearInterval(state.promoTimer);
+    state.promoTimer = null;
+    return;
+  }
+  if (state.promoTimer) return;
+  state.promoTimer = window.setInterval(() => {
+    if (document.hidden || Date.now() < state.promoPauseUntil || !document.querySelector("#promo-slider")) return;
+    setPromoSlide(state.promoIndex + 1, false);
+  }, 5000);
+}
+function bindPromoGestures() {
+  if (state.promoListenersBound) return;
+  state.promoListenersBound = true;
+  document.addEventListener("pointerdown", event => {
+    if (!event.target.closest("#promo-slider") || event.target.closest(".promo-slider-bottom")) return;
+    state.promoPointerX = event.clientX;
+  }, { passive:true });
+  document.addEventListener("pointerup", event => {
+    if (state.promoPointerX === null) return;
+    const distance = event.clientX - state.promoPointerX;
+    state.promoPointerX = null;
+    if (Math.abs(distance) > 48 && state.page === "home") setPromoSlide(state.promoIndex + (distance < 0 ? 1 : -1), true);
+  }, { passive:true });
+  document.addEventListener("pointercancel", () => { state.promoPointerX = null; }, { passive:true });
+  window.addEventListener("scroll", () => { state.promoPauseUntil = Math.max(state.promoPauseUntil, Date.now() + 2800); }, { passive:true });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.page === "home") state.promoPauseUntil = Date.now() + 1200;
+  });
+}
+function homePage() {
+  const cats = state.categories.slice(0, 8);
+  return `
+    ${promoSliderMarkup()}
     <div class="benefit-row">
       <div class="benefit-item"><span class="benefit-icon">✳</span><span><b>Большой выбор</b><small>Роллы, сеты и закуски</small></span></div>
       <div class="benefit-item"><span class="benefit-icon">⌁</span><span><b>Удобный заказ</b><small>Всё в одной корзине</small></span></div>
@@ -157,7 +211,7 @@ function homePage() {
       </div>
       ${productGrid(state.products.slice(0, 4))}
     </section>
-    ${state.promotions.length > 1 ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.slice(1).map(p => '<div class="category-card"><span class="category-emoji">✦</span><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
+    ${state.promotions.length ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.map(p => '<div class="category-card"><span class="category-emoji">✦</span><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
   `;
 }
 function menuPage() {
@@ -243,6 +297,8 @@ function render() {
   else if (state.page === "profile") view.innerHTML = profilePage();
   const sort = $("#sort-products"); if (sort) sort.value = state.sort;
   updateCartCount();
+  if (state.page === "home") bindPromoGestures();
+  syncPromoTimer();
 }
 function navigate(page) { state.page = page; render(); window.scrollTo({top:0,behavior:"smooth"}); }
 function changeQty(id, delta) {
@@ -379,6 +435,13 @@ async function init() {
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const action = button.dataset.action, id = button.dataset.id;
+    if (action === "promo-next") { setPromoSlide(state.promoIndex + 1, true); return; }
+    else if (action === "promo-prev") { setPromoSlide(state.promoIndex - 1, true); return; }
+    else if (action === "promo-dot") { setPromoSlide(Number(button.dataset.index) || 0, true); return; }
+    else if (action === "promo-go") {
+      state.category = button.dataset.category || "Все";
+      state.page = "menu"; state.search = ""; render(); window.scrollTo({top:0,behavior:"smooth"}); return;
+    }
     if (action === "add" || action === "plus") changeQty(id,1);
     else if (action === "minus") changeQty(id,-1);
     else if (action === "remove") { delete state.cart[id]; setCart(); render(); }
