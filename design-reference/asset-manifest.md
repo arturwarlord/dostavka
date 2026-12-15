@@ -62,3 +62,8 @@
 | Asset | Path | Purpose |
 |---|---|---|
 | Steam wisps | `sites/client/assets/promo/steam-wisps.svg` | Localized narrow steam strands; effects are confined to the SVG only, not the underlying food photo |
+
+## Approved cinematic storefront hero
+| Asset | Path | Purpose |
+|---|---|---|
+| Baked-rolls cinematic hero | `sites/client/assets/promo/hero-baked-rolls.webp` | High-contrast full-width slide 02 background photograph with natural steam and dark text space on the left |
