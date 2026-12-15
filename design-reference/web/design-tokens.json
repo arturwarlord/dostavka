@@ -27,13 +27,32 @@
   "typography": {
     "display": {
       "family": "Manrope",
-      "weights": [600, 700, 800],
-      "use": ["brand", "hero title", "section heading"]
+      "weights": [
+        600,
+        700,
+        800
+      ],
+      "use": [
+        "brand",
+        "hero title",
+        "section heading"
+      ]
     },
     "ui": {
       "family": "Inter",
-      "weights": [400, 500, 600, 700],
-      "use": ["body", "navigation", "button", "price", "form"]
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "use": [
+        "body",
+        "navigation",
+        "button",
+        "price",
+        "form"
+      ]
     },
     "scale": {
       "caption": 10,
@@ -55,7 +74,17 @@
     "inputCorner": 14,
     "pillCorner": 999
   },
-  "spacing": [4, 8, 12, 16, 20, 24, 32, 48, 64],
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    48,
+    64
+  ],
   "layout": {
     "contentMaxWidthPx": 1360,
     "desktopHorizontalPaddingPx": 32,
@@ -63,20 +92,28 @@
     "sectionSpacingPx": 56,
     "gridGapPx": 18,
     "minimumInteractiveHeightPx": 44,
-    "mobileNavigationHeightPx": 67
+    "mobileNavigationHeightPx": 67,
+    "heroMode": "full-screen",
+    "heroHeight": "100svh minus sticky desktop header; mobile viewport minus header and bottom navigation"
   },
   "imagery": {
-    "hero": "wide premium food photograph, preferably 16:9",
+    "hero": "large right-aligned isolated food photograph, dark cinematic background, soft warm rim light and restrained steam",
     "productCard": "4:3 real catalog photo",
     "category": "square crop or clear category symbol",
     "treatment": "warm side light, dark neutral background, natural ingredient color",
-    "avoid": ["text baked into image", "watermarks", "placeholder food not in catalog", "collage screenshot as product photography"]
+    "avoid": [
+      "text baked into image",
+      "watermarks",
+      "placeholder food not in catalog",
+      "collage screenshot as product photography"
+    ]
   },
   "motion": {
     "hoverMs": 180,
     "screenTransitionMs": 220,
     "cartFeedback": "subtle scale and immediate badge update",
-    "reducedMotion": "respect prefers-reduced-motion"
+    "reducedMotion": "respect prefers-reduced-motion",
+    "smoke": "subtle ambient layered gradients with slow drift; disable under prefers-reduced-motion"
   },
   "components": {
     "primaryButton": "Orange fill, dark high-contrast label, 13px radius",
