@@ -67,15 +67,25 @@ async function loadUserData() {
 function productCard(p) {
   const url = imageUrl(p.image_storage_path);
   const qty = getQty(p.id);
-  return '<article class="product-card"><div class="product-picture" data-action="details" data-id="' + esc(p.id) + '">' +
-    (url ? '<img loading="lazy" src="' + esc(url) + '" alt="' + esc(p.name) + '">' : '<span class="emoji">' + esc(p.emoji || "🍣") + '</span>') +
-    '<button class="favorite-toggle ' + (isFavorite(p.id) ? "selected" : "") + '" data-action="favorite" data-id="' + esc(p.id) + '" aria-label="В избранное">' + (isFavorite(p.id) ? "♥" : "♡") + '</button></div>' +
-    '<div class="product-info"><h3>' + esc(p.name) + '</h3><p>' + esc(p.description || "Приготовим специально для вас") + '</p>' +
-    '<div class="product-meta">' + esc([p.weight_label,p.portion_label].filter(Boolean).join(" · ")) + '</div>' +
-    '<div class="product-bottom"><span class="price">' + money(p.price_minor) + '</span>' +
-    (qty ? '<div class="qty-control"><button class="qty-button" data-action="minus" data-id="' + esc(p.id) + '">−</button><span>' + qty + '</span><button class="qty-button" data-action="plus" data-id="' + esc(p.id) + '">+</button></div>' :
-    '<button class="add-button" data-action="add" data-id="' + esc(p.id) + '">＋</button>') +
-    '</div></div></article>';
+  const meta = [p.weight_label, p.portion_label].filter(Boolean).join(" · ");
+  return `
+    <article class="product-card">
+      <div class="product-picture" data-action="details" data-id="${esc(p.id)}">
+        ${url ? '<img loading="lazy" src="' + esc(url) + '" alt="' + esc(p.name) + '">' : '<span class="emoji">' + esc(p.emoji || "🍣") + '</span>'}
+        <span class="product-picture-shade"></span>
+        <button class="favorite-toggle ${isFavorite(p.id) ? "selected" : ""}" data-action="favorite" data-id="${esc(p.id)}" aria-label="В избранное">${isFavorite(p.id) ? "♥" : "♡"}</button>
+      </div>
+      <div class="product-info">
+        <h3>${esc(p.name)}</h3>
+        <p>${esc(p.description || "Приготовим специально для вас")}</p>
+        ${meta ? '<div class="product-meta">' + esc(meta) + '</div>' : '<div class="product-meta product-meta-empty">Sushi_Time</div>'}
+        <div class="product-bottom">
+          <span class="price">${money(p.price_minor)}</span>
+          ${qty ? '<div class="qty-control"><button class="qty-button" data-action="minus" data-id="' + esc(p.id) + '">−</button><span>' + qty + '</span><button class="qty-button" data-action="plus" data-id="' + esc(p.id) + '">+</button></div>' :
+          '<button class="add-button" data-action="add" data-id="' + esc(p.id) + '" aria-label="Добавить в корзину">＋</button>'}
+        </div>
+      </div>
+    </article>`;
 }
 function productGrid(list) {
   if (!list.length) return '<div class="empty-state"><div class="empty-icon">🍣</div><h3>Здесь пока пусто</h3><p>Попробуйте выбрать другую категорию или изменить поиск.</p></div>';
@@ -98,26 +108,77 @@ function visibleProducts() {
 }
 function homePage() {
   const promo = state.promotions[0];
+  const featured = state.products.find(p => p.image_storage_path) || state.products[0];
   const promoImg = promo ? imageUrl(promo.image_storage_path) : "";
-  const cats = state.categories.slice(0,8);
-  return '<section class="hero"><div class="hero-copy"><span class="eyebrow">SUSHI_TIME · ДОСТАВКА</span>' +
-    '<h1>' + esc(promo ? promo.title : "Вкус, который хочется повторить") + '</h1><p>' + esc(promo ? promo.subtitle : "Роллы, сеты и любимые блюда — выбирайте в меню и оформляйте заказ в несколько касаний.") + '</p>' +
-    '<button class="primary-button" data-page="menu">Перейти в меню <span>→</span></button></div>' +
-    '<div class="hero-art">' + (promoImg ? '<div class="hero-plate" style="overflow:hidden"><img src="' + esc(promoImg) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%"></div>' : '<div class="hero-plate">🍣</div>') +
-    '<div class="hero-chip">Свежие блюда каждый день</div></div></section>' +
-    '<section class="section"><div class="section-head"><div><h2>Выберите категорию</h2><p>Найдите то, что хочется сегодня</p></div><button class="text-link" data-page="menu">Всё меню →</button></div>' +
-    '<div class="category-grid">' + cats.map(c => '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-emoji">' + esc(({rolls:"🍣",sushi:"🍙",pizza:"🍕",wok:"🍜",sets:"🍱",drinks:"🥤"}[c.id] || "🥢")) + '</span><b>' + esc(c.name) + '</b><small>Открыть раздел</small></button>').join("") + '</div></section>' +
-    '<section class="section"><div class="section-head"><div><h2>Популярное</h2><p>Вкусные идеи к вашему столу</p></div><button class="text-link" data-page="menu">Смотреть всё →</button></div>' +
-    productGrid(state.products.slice(0,4)) + '</section>' +
-    (state.promotions.length > 1 ? '<section class="section"><div class="section-head"><div><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.slice(1).map(p => '<div class="category-card"><span class="category-emoji">✨</span><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></div>').join("") + '</div></section>' : "");
+  const heroImg = promoImg || (featured ? imageUrl(featured.image_storage_path) : "");
+  const cats = state.categories.slice(0, 8);
+  const title = promo ? promo.title : "Японская кухня,\nкоторая радует каждый день";
+  const subtitle = promo ? promo.subtitle : "Любимые роллы, сеты и закуски — выберите своё настроение и оформите заказ в несколько касаний.";
+  return `
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="eyebrow-dot"></span>SUSHI_TIME · ДОСТАВКА</span>
+        <h1>${esc(title).replace(/\n/g, "<br>")}</h1>
+        <p>${esc(subtitle)}</p>
+        <div class="hero-actions">
+          <button class="primary-button" data-page="menu">Открыть меню <span>→</span></button>
+          <span class="hero-caption"><span class="hero-caption-mark">寿</span>Вкус начинается с выбора</span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <div class="hero-glow"></div>
+        <div class="hero-ring"></div>
+        <div class="hero-plate">
+          ${heroImg ? '<img src="' + esc(heroImg) + '" alt="Блюда Sushi_Time">' : '<span class="hero-emoji">🍣</span>'}
+        </div>
+        <div class="hero-chip"><span class="hero-chip-icon">✦</span><span><b>Любимые блюда</b><small>в одном меню</small></span></div>
+        <span class="hero-orbit orbit-one"></span><span class="hero-orbit orbit-two"></span>
+      </div>
+      <div class="hero-index">01 <span>/</span> SUSHI_TIME</div>
+    </section>
+    <div class="benefit-row">
+      <div class="benefit-item"><span class="benefit-icon">✳</span><span><b>Большой выбор</b><small>Роллы, сеты и закуски</small></span></div>
+      <div class="benefit-item"><span class="benefit-icon">⌁</span><span><b>Удобный заказ</b><small>Всё в одной корзине</small></span></div>
+      <div class="benefit-item"><span class="benefit-icon">◎</span><span><b>Статус заказа</b><small>Следите за изменениями</small></span></div>
+    </div>
+    <section class="section category-section">
+      <div class="section-head">
+        <div><span class="section-kicker">НАШЕ МЕНЮ</span><h2>Что сегодня выбираем?</h2><p>Найдите любимое или откройте для себя новое</p></div>
+        <button class="text-link section-link" data-page="menu">Все категории <span>↗</span></button>
+      </div>
+      <div class="category-grid">
+        ${cats.map(c => '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-emoji">' + esc(({rolls:"🍣",sushi:"🍙",pizza:"🍕",wok:"🍜",sets:"🍱",drinks:"🥤"}[c.id] || "🥢")) + '</span><span class="category-card-copy"><b>' + esc(c.name) + '</b><small>Смотреть блюда <span>→</span></small></span></button>').join("")}
+      </div>
+    </section>
+    <section class="section popular-section">
+      <div class="section-head">
+        <div><span class="section-kicker">ВЫБОР ГОСТЕЙ</span><h2>Популярное</h2><p>Блюда, с которых приятно начать</p></div>
+        <button class="text-link section-link" data-page="menu">Перейти в меню <span>↗</span></button>
+      </div>
+      ${productGrid(state.products.slice(0, 4))}
+    </section>
+    ${state.promotions.length > 1 ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.slice(1).map(p => '<div class="category-card"><span class="category-emoji">✦</span><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
+  `;
 }
 function menuPage() {
   const chips = ["Все"].concat(state.categories.map(c => c.name));
-  return '<div class="section-head"><div><h1 class="page-title">Меню</h1><p>Выберите любимые блюда Sushi_Time</p></div></div>' +
-    '<div class="toolbar"><input id="menu-search" class="field search-field" placeholder="Поиск блюд…" value="' + esc(state.search) + '">' +
-    '<select id="sort-products" class="select-field"><option value="popular">Сначала популярные</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option><option value="name">По названию</option></select></div>' +
-    '<div class="chip-row">' + chips.map(c => '<button class="chip ' + (state.category === c ? "active" : "") + '" data-action="category" data-category="' + esc(c) + '">' + esc(c) + '</button>').join("") + '</div>' +
-    '<section class="section">' + productGrid(visibleProducts()) + '</section>';
+  const count = visibleProducts().length;
+  return `
+    <section class="menu-hero">
+      <div><span class="section-kicker">SUSHI_TIME · КАТАЛОГ</span><h1 class="page-title">Меню</h1><p>Выберите то, что хочется сегодня</p></div>
+      <div class="menu-hero-mark">寿</div>
+    </section>
+    <div class="menu-tools">
+      <label class="menu-search-wrap"><span>⌕</span><input id="menu-search" class="field search-field" placeholder="Найти любимое блюдо…" value="${esc(state.search)}"></label>
+      <label class="sort-wrap"><span>Сортировка</span><select id="sort-products" class="select-field"><option value="popular">По популярности</option><option value="cheap">Сначала дешевле</option><option value="expensive">Сначала дороже</option><option value="name">По названию</option></select></label>
+    </div>
+    <div class="menu-category-bar">
+      <span class="menu-filter-label">КАТЕГОРИИ</span>
+      <div class="chip-row">${chips.map(c => '<button class="chip ' + (state.category === c ? "active" : "") + '" data-action="category" data-category="' + esc(c) + '">' + esc(c) + '</button>').join("")}</div>
+    </div>
+    <div class="menu-result-line"><span>${state.category === "Все" ? "Все блюда" : esc(state.category)}</span><b>${count} ${count === 1 ? "позиция" : count > 1 && count < 5 ? "позиции" : "позиций"}</b></div>
+    <section class="section menu-products">${productGrid(visibleProducts())}</section>
+  `;
 }
 function cartPage() {
   const items = cartProducts();
