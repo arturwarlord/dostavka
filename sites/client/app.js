@@ -353,5 +353,7 @@ async function init() {
   });
   $("#search-focus")?.addEventListener("click",()=>{navigate("menu");setTimeout(()=>$("#menu-search")?.focus(),50);});
   supabase.channel("client-order-updates").on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders"},async()=>{if(state.user){await loadUserData();if(state.page==="orders"||state.page==="profile")render();}}).subscribe();
+  // Poll as a fallback until/if Realtime is enabled on the Supabase project.
+  window.setInterval(async()=>{if(state.user&&(state.page==="orders"||state.page==="profile")){await loadUserData();render();}},30000);
 }
 init();
