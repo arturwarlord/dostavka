@@ -266,3 +266,79 @@ body{background:radial-gradient(ellipse at 12% 4%,#39201640,transparent 30%),rad
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Main promo carousel — web adaptation of the approved Sushi_Time banner system */
+.page-shell{width:min(1440px,calc(100% - 72px));padding:34px 0 84px}
+.promo-slider{position:relative;isolation:isolate;width:100%;height:clamp(330px,29vw,420px);min-height:330px;overflow:hidden;border:1px solid #ffffff18;border-radius:28px;background:#171516;box-shadow:0 24px 70px #0007;touch-action:pan-y;user-select:none}
+.promo-track{position:absolute;inset:0;overflow:hidden}
+.promo-slide{position:absolute;inset:0;width:100%;height:100%;display:block;padding:0;border:0;border-radius:0;background:#171516;color:#fff;text-align:left;opacity:0;pointer-events:none;transform:scale(1.025);transition:opacity .76s cubic-bezier(.22,.61,.36,1),transform .9s cubic-bezier(.22,.61,.36,1);overflow:hidden}
+.promo-slide.is-active{opacity:1;pointer-events:auto;transform:scale(1)}
+.promo-slide-image{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center 52%;filter:saturate(.91) brightness(.9);transition:transform 1.1s cubic-bezier(.22,.61,.36,1)}
+.promo-slide.is-active .promo-slide-image{transform:scale(1.015)}
+.promo-slide-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(17,15,15,.99) 0%,rgba(19,16,16,.96) 25%,rgba(21,17,17,.83) 45%,rgba(22,17,16,.34) 69%,rgba(15,13,13,.08) 100%),linear-gradient(0deg,rgba(10,9,10,.5),transparent 40%)}
+.promo-slide:after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 83% 18%,#ff6b2c2d,transparent 34%),linear-gradient(115deg,transparent 55%,#09090916)}
+.promo-slide-decor{position:absolute;z-index:1;right:9%;top:12%;width:clamp(190px,24vw,330px);aspect-ratio:1;border:1px solid #ffffff2a;border-radius:50%;box-shadow:0 0 0 18px #ffffff08,0 0 0 42px #ffffff05;pointer-events:none}
+.promo-slide-decor:before,.promo-slide-decor:after{content:"";position:absolute;border-radius:50%;background:#ff874e;box-shadow:0 0 20px #ff6b2c88}
+.promo-slide-decor:before{width:9px;height:9px;right:5%;top:16%}
+.promo-slide-decor:after{width:6px;height:6px;left:8%;bottom:18%;background:#ffc08f}
+.promo-slide-copy{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:min(760px,68%);height:100%;padding:42px clamp(28px,5vw,68px) 85px;pointer-events:none}
+.promo-slide-eyebrow{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #ff6b2c48;border-radius:999px;background:#ff6b2c16;color:#ffad84;font:800 10px Inter,sans-serif;letter-spacing:1.15px;text-transform:uppercase}
+.promo-slide-eyebrow i{width:6px;height:6px;display:inline-block;border-radius:50%;background:#ff7b3b;box-shadow:0 0 10px #ff6b2c}
+.promo-slide-title{display:block;max-width:680px;margin:21px 0 13px;color:#fff;font:800 clamp(32px,4vw,55px)/1.07 Manrope,sans-serif;letter-spacing:-1.9px;text-wrap:balance;text-shadow:0 4px 26px #0008}
+.promo-slide-subtitle{display:block;max-width:470px;color:#d0c8c2;font:400 clamp(12px,1vw,14px)/1.7 Inter,sans-serif}
+.promo-slide-cta{display:inline-flex;align-items:center;gap:17px;margin-top:24px;padding:14px 19px;border-radius:13px;background:linear-gradient(135deg,#ff8248,#ff6125);color:#17110e;font:800 12px Inter,sans-serif;box-shadow:0 10px 28px #ff6b2c35;transition:transform .18s,box-shadow .18s}
+.promo-slide-cta b{font-size:17px;line-height:1}
+.promo-slide:hover .promo-slide-cta{transform:translateY(-2px);box-shadow:0 14px 34px #ff6b2c52}
+.promo-slider-bottom{position:absolute;z-index:4;left:clamp(28px,5vw,68px);right:clamp(22px,3vw,42px);bottom:20px;display:flex;align-items:center;gap:14px;pointer-events:none}
+.promo-slider-dots{display:flex;align-items:center;gap:7px;pointer-events:auto}
+.promo-dot{width:7px;height:7px;min-width:7px;padding:0;border:0;border-radius:99px;background:#ffffff62;transition:width .28s,background .28s,transform .28s}
+.promo-dot:hover{transform:scale(1.2);background:#fff}
+.promo-dot.active{width:27px;background:#ff7a3a}
+.promo-slider-count{display:inline-flex;align-items:center;gap:8px;color:#a49a93;font:700 9px Inter,sans-serif;letter-spacing:1px}
+.promo-slider-count b{color:#ff986a}.promo-slider-count i{font-style:normal;color:#675d57}
+.promo-slider-arrows{display:flex;gap:7px;margin-left:auto;pointer-events:auto}
+.promo-arrow{width:35px;height:35px;display:grid;place-items:center;padding:0;border:1px solid #ffffff32;border-radius:11px;background:#171416b8;color:#fff;font-size:17px;backdrop-filter:blur(8px);transition:background .18s,border-color .18s,transform .18s}
+.promo-arrow:hover{background:#ff6b2c;border-color:#ff6b2c;color:#17110e;transform:translateY(-1px)}
+.promo-slider:focus-within{outline:2px solid #ff8b57;outline-offset:3px}
+.benefit-row{margin-top:16px}
+.category-section{margin-top:52px}
+.popular-section{margin-top:60px}
+@media(min-width:1500px){
+  .page-shell{width:min(1440px,calc(100% - 96px))}
+  .promo-slider{height:405px}
+}
+@media(max-width:980px){
+  .page-shell{width:calc(100% - 40px)}
+  .promo-slider{height:340px;min-height:320px}
+  .promo-slide-copy{width:74%;padding-left:34px}
+  .promo-slide-title{font-size:clamp(30px,4.6vw,43px)}
+  .promo-slide-decor{right:3%;width:250px}
+}
+@media(max-width:680px){
+  .page-shell{width:calc(100% - 28px);padding:18px 0 100px}
+  .promo-slider{height:300px;min-height:300px;border-radius:21px}
+  .promo-slide-image{object-position:62% center}
+  .promo-slide-shade{background:linear-gradient(90deg,rgba(17,15,15,.97) 0%,rgba(19,16,16,.91) 40%,rgba(21,17,17,.56) 73%,rgba(15,13,13,.18) 100%),linear-gradient(0deg,rgba(10,9,10,.48),transparent 55%)}
+  .promo-slide-decor{width:180px;right:-20px;top:15%;opacity:.72}
+  .promo-slide-copy{width:91%;padding:27px 22px 72px}
+  .promo-slide-eyebrow{font-size:8px;letter-spacing:.9px;padding:7px 10px}
+  .promo-slide-title{max-width:340px;margin:16px 0 9px;font-size:clamp(26px,7vw,34px);line-height:1.08;letter-spacing:-.9px}
+  .promo-slide-subtitle{max-width:280px;font-size:10px;line-height:1.55}
+  .promo-slide-cta{margin-top:17px;padding:11px 14px;font-size:10px;gap:12px;border-radius:11px}
+  .promo-slider-bottom{left:21px;right:15px;bottom:13px;gap:10px}
+  .promo-arrow{width:31px;height:31px;min-width:31px;border-radius:10px}
+  .promo-slider-count{font-size:8px}
+  .promo-dot{width:6px;height:6px;min-width:6px}.promo-dot.active{width:22px}
+  .benefit-row{margin-top:12px}
+  .category-section{margin-top:37px}
+  .popular-section{margin-top:42px}
+}
+@media(max-width:380px){
+  .promo-slider{height:285px;min-height:285px}
+  .promo-slide-copy{width:96%;padding-left:17px;padding-right:15px}
+  .promo-slide-title{font-size:25px;max-width:290px}
+  .promo-slider-bottom{left:17px;right:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .promo-slide,.promo-slide-image,.promo-slide-cta,.promo-dot,.promo-arrow{transition:none!important}
+}
