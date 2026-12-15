@@ -49,3 +49,11 @@
 | Baked rolls promo | `sites/client/assets/promo/baked-rolls.webp` | Второй слайд «Запечённые роллы» |
 | Pizza promo | `sites/client/assets/promo/pizza.webp` | Третий слайд «Пицца, которой хочется делиться» |
 | Wok promo | `sites/client/assets/promo/wok.webp` | Четвёртый слайд «Вок для вкусного перерыва» |
+
+## Website product photography
+| Asset | Path | Purpose |
+|---|---|---|
+| Philadelphia fallback | `sites/client/assets/products/philadelphia.webp` | Фото для позиции «Филадельфия» и категории «Суши» |
+| Dragon fallback | `sites/client/assets/products/dragon.webp` | Фото для позиции «Дракон» |
+| California fallback | `sites/client/assets/products/california.webp` | Фото для позиции «Калифорния» |
+| Category fallbacks | `sites/client/assets/promo/` | Локальные фото для роллов, пиццы, вока и сетов |
