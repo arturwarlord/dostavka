@@ -38,3 +38,9 @@
 - Smoke is not rendered as a large blurred layer over the whole hero.
 - Any SVG filter is scoped to the steam paths only; the product photograph must remain unfiltered and sharp.
 - When a high-resolution food photo already contains natural steam, use that photo's steam as the primary atmosphere and reduce the overlay.
+
+## Final cinematic home hero image
+
+- `sites/client/assets/promo/hero-baked-rolls.webp` — dedicated optimized 960×540 photographic hero for the baked-rolls slide. It contains the natural steam and warm food lighting in the photo itself.
+- The photo is rendered sharp: no CSS blur, image mask, blend mode or global haze overlay. Keep separate sparks subtle and behind/around the image only.
+- Legacy low-resolution slide images remain local fallbacks for the other three carousel categories.
