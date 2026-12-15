@@ -60,3 +60,14 @@ GitHub Actions собирает APK на push в `main` и `feature/**`, а та
 ## Backend status — 0.4.5
 
 The app can load its public menu catalog (categories and available products) from the separate Sushi_Time Supabase project. When remote configuration is absent or the network request fails, the bundled local catalog remains available. Cart, favorites, demo profile, and checkout review remain local until real phone authentication and account-scoped synchronization are implemented. The current checkout review does not submit an order or process payment.
+
+
+## Отдельные веб-сайты Sushi_Time
+
+В проект добавлены два независимых статических сайта:
+- Клиентский магазин: `sites/client`.
+- Административная панель: `sites/admin`.
+
+Они разворачиваются отдельно из одного репозитория и используют общий Supabase backend. Описание и порядок настройки: [web/README.md](web/README.md). Права и ограничения базы перед публикацией: [web migration](supabase/migrations/20261215124500_web_clients_access_hardening.sql).
+
+Важно: рабочий пароль администратора не хранится в Git. Логин `admin` работает через Supabase Edge Function и должен быть привязан к активному owner-аккаунту в Supabase Auth. Пароль `12345` допустим только для закрытого теста; перед открытой публикацией установите уникальный длинный пароль.
