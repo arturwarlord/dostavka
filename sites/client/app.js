@@ -213,6 +213,9 @@ function bindPromoGestures() {
 }
 function homePage() {
   const cats = state.categories.slice(0, 8);
+  const preferredIds = ["set","philadelphia","pepperoni","wok"];
+  const preferredProducts = preferredIds.map(id => state.products.find(p => p.id === id)).filter(Boolean);
+  const popularProducts = preferredProducts.length ? preferredProducts : state.products.slice(0, 4);
   return `
     ${promoSliderMarkup()}
     <div class="benefit-row">
@@ -234,7 +237,7 @@ function homePage() {
         <div><span class="section-kicker">ВЫБОР ГОСТЕЙ</span><h2>Популярное</h2><p>Блюда, с которых приятно начать</p></div>
         <button class="text-link section-link" data-page="menu">Перейти в меню <span>↗</span></button>
       </div>
-      ${productGrid((["set","philadelphia","pepperoni","wok"].map(id => state.products.find(p => p.id === id)).filter(Boolean).length ? ["set","philadelphia","pepperoni","wok"].map(id => state.products.find(p => p.id === id)).filter(Boolean) : state.products.slice(0, 4)))}
+      ${productGrid(popularProducts)}
     </section>
     ${state.promotions.length ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.map(p => '<div class="category-card"><span class="category-emoji">✦</span><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
   `;
@@ -338,7 +341,7 @@ function closeModal() { modalRoot.innerHTML = ""; }
 function details(id) {
   const p=productById(id); if(!p) return;
   const u=productImageUrl(p), qty=getQty(id);
-  openModal(esc(p.name), '<div class="detail-picture">' + (u ? '<img src="' + esc(u) + '" alt="' + esc(p.name) + '">' : esc(p.emoji || "🍣")) + '</div><p class="muted" style="line-height:1.7">' + esc(p.description) + '</p><p class="muted">' + esc(p.weight_label) + ' · ' + esc(p.portion_label) + '</p><div class="product-bottom"><span class="price">' + money(p.price_minor) + '</span>' + (qty ? '<div class="qty-control"><button class="qty-button" data-action="minus" data-id="' + esc(id) + '">−</button><b>' + qty + '</b><button class="qty-button" data-action="plus" data-id="' + esc(id) + '">+</button></div>' : '<button class="primary-button" data-action="add" data-id="' + esc(id) + '">Добавить в корзину</button>') + '</div>');
+  openModal(esc(p.name), '<div class="detail-picture">' + (u ? '<img src="' + esc(u) + '" alt="' + esc(p.name) + '">' : '<span class="product-fallback-icon">' + esc(productFallbackIcon(p)) + '</span>') + '</div><p class="muted" style="line-height:1.7">' + esc(p.description) + '</p><p class="muted">' + esc(p.weight_label) + ' · ' + esc(p.portion_label) + '</p><div class="product-bottom"><span class="price">' + money(p.price_minor) + '</span>' + (qty ? '<div class="qty-control"><button class="qty-button" data-action="minus" data-id="' + esc(id) + '">−</button><b>' + qty + '</b><button class="qty-button" data-action="plus" data-id="' + esc(id) + '">+</button></div>' : '<button class="primary-button" data-action="add" data-id="' + esc(id) + '">Добавить в корзину</button>') + '</div>');
 }
 async function toggleFavorite(id) {
   if (isFavorite(id)) state.favorites = state.favorites.filter(x => x !== id);
