@@ -103,3 +103,10 @@
 - Эффекты не должны ухудшать контраст текста, закрывать блюдо или мешать элементам управления.
 - Дым и пар реализованы CSS-анимациями; учитывать `prefers-reduced-motion`.
 - Категории, популярное и акции остаются ниже hero и доступны обычной прокруткой.
+
+## 14. Steam and photo clarity
+
+- Do not use page-wide or hero-wide Gaussian blur for smoke.
+- Use small, local wisps (for example `steam-wisps.svg`) over the food area. Their blur/noise filters must apply only to the SVG paths.
+- Do not apply `mix-blend-mode:lighten`, blur, soft masks, or filter stacks to the main food image unless a specific asset requires them.
+- Food image should be shown without an active zoom animation; preserve detail during slide transitions.
