@@ -18,3 +18,16 @@
 - `wok.webp` — `design-reference/food-photos/food_chicken_wok.webp`
 
 Это локальные визуальные ресурсы с утверждённого набора прототипа. Они не означают, что изображения являются подтверждёнными фотографиями реальных блюд Sushi_Time.
+
+## Product-card fallback photography
+
+Карточки сайта используют фактическое фото из текущего Supabase Storage, если для товара сохранён `image_storage_path`. Если фото не назначено, веб-клиент выбирает локальный референс по товару или категории:
+- `sites/client/assets/products/philadelphia.webp`
+- `sites/client/assets/products/dragon.webp`
+- `sites/client/assets/products/california.webp`
+- `sites/client/assets/promo/baked-rolls.webp`
+- `sites/client/assets/promo/pizza.webp`
+- `sites/client/assets/promo/wok.webp`
+- `sites/client/assets/promo/sets-evening.webp`
+
+Это локальные визуальные ресурсы прототипа, не подтверждённые фотографии фактической продукции. Пустое поле изображения больше не должно приводить к произвольному пользовательскому эмодзи в карточке.
