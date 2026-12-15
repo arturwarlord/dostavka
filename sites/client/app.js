@@ -154,8 +154,7 @@ function promoSliderMarkup() {
             aria-label="${esc(slide.title)} — ${esc(slide.cta)}" aria-hidden="${i !== active}">
             <img class="promo-slide-image" src="./assets/promo/${esc(slide.image)}" alt="" ${i === active ? 'fetchpriority="high"' : 'loading="lazy"'} style="object-position:${esc(slide.imagePosition)}">
             <span class="promo-slide-shade"></span>
-            <span class="promo-smoke promo-smoke-one" aria-hidden="true"></span>
-            <span class="promo-smoke promo-smoke-two" aria-hidden="true"></span>
+            <img class="promo-steam-wisps" src="./assets/promo/steam-wisps.svg" alt="" aria-hidden="true">
             <span class="promo-embers" aria-hidden="true"></span>
             <span class="promo-slide-decor" aria-hidden="true"></span>
             <span class="promo-slide-stamp" aria-hidden="true"><b>寿</b><span><strong>SUSHI_TIME</strong><small>MENU COLLECTION</small></span></span>
