@@ -38,7 +38,7 @@ const state = {
   page:"home", products:[], categories:[], promotions:[], cart:JSON.parse(localStorage.getItem("sushi_cart") || "{}"),
   favorites:JSON.parse(localStorage.getItem("sushi_favorites") || "[]"), user:null, profile:null, orders:[], addresses:[],
   category:"Все", search:"", sort:"popular", authStage:"phone", authPhone:"", toastTimer:null, currentProfileTab:"profile",
-  promoIndex:0, promoTimer:null, promoPauseUntil:0, promoPointerX:null, promoListenersBound:false
+  promoIndex:1, promoTimer:null, promoPauseUntil:0, promoPointerX:null, promoListenersBound:false
 };
 const view = $("#view");
 const modalRoot = $("#modal-root");
@@ -133,10 +133,10 @@ function visibleProducts() {
   return list;
 }
 const PROMO_SLIDES = [
-  { eyebrow:"ХИТЫ ВЕЧЕРА", title:"Сеты для хорошего вечера", subtitle:"Любимые сочетания в одном заказе", cta:"Смотреть сеты", category:"Сеты", image:"sets-evening.webp", imagePosition:"center" },
-  { eyebrow:"ИЗ ПЕЧИ", title:"Запечённые роллы", subtitle:"Румяные и насыщенные по вкусу", cta:"Смотреть роллы", category:"Роллы", image:"baked-rolls.webp", imagePosition:"center" },
-  { eyebrow:"ДЛЯ КОМПАНИИ", title:"Пицца, которой хочется делиться", subtitle:"Добавь любимое к заказу", cta:"Выбрать пиццу", category:"Пицца", image:"pizza.webp", imagePosition:"center" },
-  { eyebrow:"ГОРЯЧЕЕ МЕНЮ", title:"Вок для вкусного перерыва", subtitle:"Горячее блюдо с ярким вкусом", cta:"Смотреть вок", category:"Вок", image:"wok.webp", imagePosition:"center" }
+  { eyebrow:"ХИТЫ ВЕЧЕРА", title:"Сеты для|хорошего вечера", subtitle:"Любимые сочетания в одном заказе", cta:"Смотреть сеты", category:"Сеты", image:"sets-evening.webp", imagePosition:"center" },
+  { eyebrow:"ИЗ ПЕЧИ", title:"Запечённые|роллы", subtitle:"Румяные и насыщенные по вкусу", cta:"Смотреть роллы", category:"Роллы", image:"hero-baked-rolls.webp", imagePosition:"center" },
+  { eyebrow:"ДЛЯ КОМПАНИИ", title:"Пицца, которой|хочется делиться", subtitle:"Добавь любимое к заказу", cta:"Выбрать пиццу", category:"Пицца", image:"pizza.webp", imagePosition:"center" },
+  { eyebrow:"ГОРЯЧЕЕ МЕНЮ", title:"Вок для вкусного|перерыва", subtitle:"Горячее блюдо с ярким вкусом", cta:"Смотреть вок", category:"Вок", image:"wok.webp", imagePosition:"center" }
 ];
 
 function promoCategoryName(slide) {
@@ -148,24 +148,26 @@ function promoSliderMarkup() {
   return `
     <section class="promo-slider" id="promo-slider" aria-label="Подборки Sushi_Time" aria-roledescription="карусель">
       <div class="promo-track">
-        ${PROMO_SLIDES.map((slide, i) => `
+        ${PROMO_SLIDES.map((slide, i) => {
+          const titleParts = slide.title.split("|");
+          const fullTitle = titleParts.join(" ");
+          return `
           <button class="promo-slide ${i === active ? "is-active" : ""}" type="button"
             data-action="promo-go" data-category="${esc(promoCategoryName(slide))}"
-            aria-label="${esc(slide.title)} — ${esc(slide.cta)}" aria-hidden="${i !== active}">
+            aria-label="${esc(fullTitle)} — ${esc(slide.cta)}" aria-hidden="${i !== active}">
             <img class="promo-slide-image" src="./assets/promo/${esc(slide.image)}" alt="" ${i === active ? 'fetchpriority="high"' : 'loading="lazy"'} style="object-position:${esc(slide.imagePosition)}">
             <span class="promo-slide-shade"></span>
-            <img class="promo-steam-wisps" src="./assets/promo/steam-wisps.svg" alt="" aria-hidden="true">
             <span class="promo-embers" aria-hidden="true"></span>
-            <span class="promo-slide-decor" aria-hidden="true"></span>
             <span class="promo-slide-stamp" aria-hidden="true"><b>寿</b><span><strong>SUSHI_TIME</strong><small>MENU COLLECTION</small></span></span>
             <span class="promo-side-label" aria-hidden="true">TASTE THE MOMENT <i>✦</i></span>
             <span class="promo-slide-copy">
               <span class="promo-slide-eyebrow"><i></i>${esc(slide.eyebrow)}</span>
-              <span class="promo-slide-title">${esc(slide.title)}</span>
+              <span class="promo-slide-title"><span>${esc(titleParts[0])}</span><em>${esc(titleParts[1] || "")}</em></span>
               <span class="promo-slide-subtitle">${esc(slide.subtitle)}</span>
               <span class="promo-slide-cta">${esc(slide.cta)} <b>→</b></span>
             </span>
-          </button>`).join("")}
+          </button>`;
+        }).join("")}
       </div>
       <div class="promo-slider-bottom">
         <div class="promo-slider-dots" role="group" aria-label="Выбрать слайд">
@@ -194,7 +196,7 @@ function syncPromoTimer() {
   state.promoTimer = window.setInterval(() => {
     if (document.hidden || Date.now() < state.promoPauseUntil || !document.querySelector("#promo-slider")) return;
     setPromoSlide(state.promoIndex + 1, false);
-  }, 5000);
+  }, 7000);
 }
 function bindPromoGestures() {
   if (state.promoListenersBound) return;
@@ -221,19 +223,25 @@ function homePage() {
   const preferredProducts = preferredIds.map(id => state.products.find(p => p.id === id)).filter(Boolean);
   const popularProducts = preferredProducts.length ? preferredProducts : state.products.slice(0, 4);
   return `
-    ${promoSliderMarkup()}
-    <div class="benefit-row">
-      <div class="benefit-item"><span class="benefit-icon">✳</span><span><b>Большой выбор</b><small>Роллы, сеты и закуски</small></span></div>
-      <div class="benefit-item"><span class="benefit-icon">⌁</span><span><b>Удобный заказ</b><small>Всё в одной корзине</small></span></div>
-      <div class="benefit-item"><span class="benefit-icon">◎</span><span><b>Статус заказа</b><small>Следите за изменениями</small></span></div>
-    </div>
+    <section class="home-experience">
+      ${promoSliderMarkup()}
+      <div class="benefit-row">
+        <div class="benefit-item"><span class="benefit-icon">♧</span><span><b>Быстрая доставка</b><small>от 30 минут</small></span></div>
+        <div class="benefit-item"><span class="benefit-icon">♙</span><span><b>Выгодные акции</b><small>и сеты</small></span></div>
+        <div class="benefit-item"><span class="benefit-icon">▣</span><span><b>Удобная оплата</b><small>онлайн и при получении</small></span></div>
+      </div>
+    </section>
     <section class="section category-section">
       <div class="section-head">
         <div><span class="section-kicker">НАШЕ МЕНЮ</span><h2>Что сегодня выбираем?</h2><p>Найдите любимое или откройте для себя новое</p></div>
         <button class="text-link section-link" data-page="menu">Все категории <span>↗</span></button>
       </div>
       <div class="category-grid">
-        ${cats.map(c => '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-emoji">' + esc(({rolls:"🍣",sushi:"🍙",pizza:"🍕",wok:"🍜",sets:"🍱",drinks:"🥤"}[c.id] || "🥢")) + '</span><span class="category-card-copy"><b>' + esc(c.name) + '</b><small>Смотреть блюда <span>→</span></small></span></button>').join("")}
+        ${cats.map(c => {
+          const icon = ({rolls:"🍣",sushi:"🍙",pizza:"🍕",wok:"🍜",sets:"🍱",drinks:"🥤"}[c.id] || "🥢");
+          const image = CATEGORY_LOCAL_IMAGES[c.id] || "";
+          return '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-emoji">' + esc(icon) + '</span><span class="category-card-copy"><b>' + esc(c.name) + '</b><small>Смотреть блюда <span>→</span></small></span>' + (image ? '<span class="category-card-photo"><img loading="lazy" src="' + esc(image) + '" alt=""></span>' : '') + '</button>';
+        }).join("")}
       </div>
     </section>
     <section class="section popular-section">
