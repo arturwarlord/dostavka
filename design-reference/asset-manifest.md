@@ -33,3 +33,11 @@
 
 ## Fonts
 Шрифтовая пара: Manrope (display) + Inter (UI). Официальные источники и лицензии описаны в `font-sources.md`. Файлы шрифтов не копируются в проект до фиксации конкретной версии и сохранения лицензионных файлов OFL.
+
+## Web design assets
+| Asset | Path | Purpose |
+|---|---|---|
+| Web design overview | `web/screens/client-site-overview.webp` | Общий визуальный референс клиентского сайта: главная, меню, карточка товара, корзина, оформление, заказы и профиль |
+| Web design tokens | `web/design-tokens.json` | Отдельная палитра, типографика, геометрия и motion для сайтов |
+| Client website specification | `web/client-site-spec.md` | Правила и состояния клиентских страниц |
+| Web assets README | `web/assets/README.md` | Правила хранения веб-ресурсов |
