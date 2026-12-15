@@ -41,3 +41,11 @@
 | Web design tokens | `web/design-tokens.json` | Отдельная палитра, типографика, геометрия и motion для сайтов |
 | Client website specification | `web/client-site-spec.md` | Правила и состояния клиентских страниц |
 | Web assets README | `web/assets/README.md` | Правила хранения веб-ресурсов |
+
+## Client website — local promo images
+| Asset | Path | Purpose |
+|---|---|---|
+| Sets promo | `sites/client/assets/promo/sets-evening.webp` | Первый слайд «Сеты для хорошего вечера» |
+| Baked rolls promo | `sites/client/assets/promo/baked-rolls.webp` | Второй слайд «Запечённые роллы» |
+| Pizza promo | `sites/client/assets/promo/pizza.webp` | Третий слайд «Пицца, которой хочется делиться» |
+| Wok promo | `sites/client/assets/promo/wok.webp` | Четвёртый слайд «Вок для вкусного перерыва» |
