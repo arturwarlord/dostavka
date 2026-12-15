@@ -304,12 +304,12 @@ async function init() {
     console.error(e);
     view.innerHTML='<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Не удалось загрузить меню</h3><p>' + esc(e.message || "Проверьте подключение к интернету и настройки Supabase.") + '</p><button class="primary-button" data-action="reload">Повторить</button></div>';
   }
-  supabase.auth.onAuthStateChange(async (_event, session) => {
+  supabase.auth.onAuthStateChange((_event, session) => {
     const newUser = session?.user || null;
     if (newUser?.id !== state.user?.id) {
       state.user = newUser;
-      await loadUserData();
-      render();
+      // Do not await Supabase requests inside onAuthStateChange; defer to avoid auth-lock deadlocks.
+      Promise.resolve().then(async()=>{ await loadUserData(); render(); });
     }
   });
   document.addEventListener("click", async (event) => {
@@ -353,7 +353,12 @@ async function init() {
   });
   $("#search-focus")?.addEventListener("click",()=>{navigate("menu");setTimeout(()=>$("#menu-search")?.focus(),50);});
   supabase.channel("client-order-updates").on("postgres_changes",{event:"UPDATE",schema:"public",table:"orders"},async()=>{if(state.user){await loadUserData();if(state.page==="orders"||state.page==="profile")render();}}).subscribe();
-  // Poll as a fallback until/if Realtime is enabled on the Supabase project.
+  supabase.channel("client-catalog-updates")
+    .on("postgres_changes",{event:"*",schema:"public",table:"products"},async()=>{await loadCatalog();render();})
+    .on("postgres_changes",{event:"*",schema:"public",table:"promotions"},async()=>{await loadCatalog();render();})
+    .subscribe();
+  // Polling is retained as a fallback if Realtime is not enabled for this project.
   window.setInterval(async()=>{if(state.user&&(state.page==="orders"||state.page==="profile")){await loadUserData();render();}},30000);
+  window.setInterval(async()=>{if(state.page==="home"||state.page==="menu"){await loadCatalog();render();}},90000);
 }
 init();
