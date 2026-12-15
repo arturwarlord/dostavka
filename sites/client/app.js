@@ -8,6 +8,30 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const money = (minor) => new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB", maximumFractionDigits: 0 }).format(Number(minor || 0) / 100);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const imageUrl = (path) => path ? supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl : "";
+const PRODUCT_LOCAL_IMAGES = {
+  philadelphia:"./assets/products/philadelphia.webp",
+  dragon:"./assets/products/dragon.webp",
+  california:"./assets/products/california.webp",
+  baked:"./assets/promo/baked-rolls.webp",
+  pepperoni:"./assets/promo/pizza.webp",
+  wok:"./assets/promo/wok.webp",
+  set:"./assets/promo/sets-evening.webp",
+  nigiri:"./assets/products/philadelphia.webp"
+};
+const CATEGORY_LOCAL_IMAGES = {
+  rolls:"./assets/promo/baked-rolls.webp",
+  sushi:"./assets/products/philadelphia.webp",
+  pizza:"./assets/promo/pizza.webp",
+  wok:"./assets/promo/wok.webp",
+  sets:"./assets/promo/sets-evening.webp"
+};
+const CATEGORY_FALLBACK_ICONS = { drinks:"🥤", rolls:"🍣", sushi:"🍙", pizza:"🍕", wok:"🍜", sets:"🍱" };
+const productImageUrl = (product) =>
+  imageUrl(product?.image_storage_path) ||
+  PRODUCT_LOCAL_IMAGES[product?.id] ||
+  CATEGORY_LOCAL_IMAGES[product?.category_id] ||
+  "";
+const productFallbackIcon = (product) => CATEGORY_FALLBACK_ICONS[product?.category_id] || "🍣";
 const statusText = { pending:"Ожидает подтверждения", confirmed:"Принят", preparing:"Готовится", ready:"Готов", delivering:"Передан курьеру", completed:"Доставлен", cancelled:"Отменён" };
 const statusOrder = ["pending","confirmed","preparing","ready","delivering","completed"];
 const state = {
@@ -66,15 +90,16 @@ async function loadUserData() {
   }
 }
 function productCard(p) {
-  const url = imageUrl(p.image_storage_path);
+  const url = productImageUrl(p);
   const qty = getQty(p.id);
   const meta = [p.weight_label, p.portion_label].filter(Boolean).join(" · ");
   return `
     <article class="product-card">
-      <div class="product-picture" data-action="details" data-id="${esc(p.id)}">
-        ${url ? '<img loading="lazy" src="' + esc(url) + '" alt="' + esc(p.name) + '">' : '<span class="emoji">' + esc(p.emoji || "🍣") + '</span>'}
+      <div class="product-picture ${url ? "has-photo" : "no-photo"}" data-action="details" data-id="${esc(p.id)}">
+        ${url ? '<img loading="lazy" src="' + esc(url) + '" alt="' + esc(p.name) + '">' : '<span class="product-fallback-icon">' + esc(productFallbackIcon(p)) + '</span>'}
         <span class="product-picture-shade"></span>
         <button class="favorite-toggle ${isFavorite(p.id) ? "selected" : ""}" data-action="favorite" data-id="${esc(p.id)}" aria-label="В избранное">${isFavorite(p.id) ? "♥" : "♡"}</button>
+        <span class="product-photo-tag">SUSHI_TIME</span>
       </div>
       <div class="product-info">
         <h3>${esc(p.name)}</h3>
@@ -209,7 +234,7 @@ function homePage() {
         <div><span class="section-kicker">ВЫБОР ГОСТЕЙ</span><h2>Популярное</h2><p>Блюда, с которых приятно начать</p></div>
         <button class="text-link section-link" data-page="menu">Перейти в меню <span>↗</span></button>
       </div>
-      ${productGrid(state.products.slice(0, 4))}
+      ${productGrid((["set","philadelphia","pepperoni","wok"].map(id => state.products.find(p => p.id === id)).filter(Boolean).length ? ["set","philadelphia","pepperoni","wok"].map(id => state.products.find(p => p.id === id)).filter(Boolean) : state.products.slice(0, 4)))}
     </section>
     ${state.promotions.length ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.map(p => '<div class="category-card"><span class="category-emoji">✦</span><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
   `;
@@ -239,8 +264,8 @@ function cartPage() {
   if (!items.length) return '<div class="empty-state"><div class="empty-icon">🛍️</div><h3>Корзина пока пустая</h3><p>Добавьте блюда из меню — они появятся здесь.</p><button class="primary-button" data-page="menu">Открыть меню</button></div>';
   return '<div class="section-head"><div><h1 class="page-title">Корзина</h1><p>' + cartCount() + ' блюд в вашем заказе</p></div><button class="text-link" data-action="clear-cart">Очистить корзину</button></div>' +
     '<div class="cart-layout"><div class="cart-list">' + items.map(x => {
-      const p=x.product,u=imageUrl(p.image_storage_path);
-      return '<div class="cart-row"><div class="cart-thumb">' + (u ? '<img src="' + esc(u) + '" alt="">' : esc(p.emoji || "🍣")) + '</div><div><h3>' + esc(p.name) + '</h3><small>' + money(p.price_minor) + ' за шт.</small><div class="qty-control" style="margin-top:8px"><button class="qty-button" data-action="minus" data-id="' + esc(p.id) + '">−</button><span>' + x.qty + '</span><button class="qty-button" data-action="plus" data-id="' + esc(p.id) + '">+</button></div></div><div><div class="price">' + money(p.price_minor*x.qty) + '</div><button class="text-link" data-action="remove" data-id="' + esc(p.id) + '">Удалить</button></div></div>';
+      const p=x.product,u=productImageUrl(p);
+      return '<div class="cart-row"><div class="cart-thumb">' + (u ? '<img src="' + esc(u) + '" alt="">' : esc(productFallbackIcon(p))) + '</div><div><h3>' + esc(p.name) + '</h3><small>' + money(p.price_minor) + ' за шт.</small><div class="qty-control" style="margin-top:8px"><button class="qty-button" data-action="minus" data-id="' + esc(p.id) + '">−</button><span>' + x.qty + '</span><button class="qty-button" data-action="plus" data-id="' + esc(p.id) + '">+</button></div></div><div><div class="price">' + money(p.price_minor*x.qty) + '</div><button class="text-link" data-action="remove" data-id="' + esc(p.id) + '">Удалить</button></div></div>';
     }).join("") + '<div style="padding-top:15px"><label class="form-field"><span class="muted">Комментарий ресторану</span><textarea id="restaurant-comment" class="textarea" maxlength="300" placeholder="Пожелания к заказу…">' + esc(localStorage.getItem("sushi_comment") || "") + '</textarea></label></div></div>' +
     '<aside class="summary-card"><h3>Ваш заказ</h3><div class="summary-line"><span>Блюда · ' + cartCount() + '</span><b>' + money(cartTotal()) + '</b></div><div class="summary-line"><span>Доставка</span><span>Уточняется по адресу</span></div><div class="summary-line total"><span>Сумма блюд</span><b>' + money(cartTotal()) + '</b></div><button class="primary-button" data-page="checkout">Оформить заказ →</button><p class="muted" style="font-size:11px;line-height:1.6">Стоимость доставки и окончательная сумма будут подтверждены рестораном. Не добавляем неподтверждённые тарифы.</p></aside></div>';
 }
@@ -312,7 +337,7 @@ function openModal(title, body) {
 function closeModal() { modalRoot.innerHTML = ""; }
 function details(id) {
   const p=productById(id); if(!p) return;
-  const u=imageUrl(p.image_storage_path), qty=getQty(id);
+  const u=productImageUrl(p), qty=getQty(id);
   openModal(esc(p.name), '<div class="detail-picture">' + (u ? '<img src="' + esc(u) + '" alt="' + esc(p.name) + '">' : esc(p.emoji || "🍣")) + '</div><p class="muted" style="line-height:1.7">' + esc(p.description) + '</p><p class="muted">' + esc(p.weight_label) + ' · ' + esc(p.portion_label) + '</p><div class="product-bottom"><span class="price">' + money(p.price_minor) + '</span>' + (qty ? '<div class="qty-control"><button class="qty-button" data-action="minus" data-id="' + esc(id) + '">−</button><b>' + qty + '</b><button class="qty-button" data-action="plus" data-id="' + esc(id) + '">+</button></div>' : '<button class="primary-button" data-action="add" data-id="' + esc(id) + '">Добавить в корзину</button>') + '</div>');
 }
 async function toggleFavorite(id) {
