@@ -1,0 +1,90 @@
+{
+  "brand": {
+    "name": "Sushi_Time",
+    "platform": "Web",
+    "direction": "Premium Japanese Food Delivery",
+    "reference": "screens/client-site-overview.webp",
+    "typographySource": "../design-tokens.json"
+  },
+  "colors": {
+    "background": "#0B0B0C",
+    "backgroundElevated": "#111113",
+    "surface": "#151517",
+    "surfaceRaised": "#1B1A1B",
+    "surfaceOverlay": "#242326",
+    "accent": "#FF6B2C",
+    "accentHover": "#FF8248",
+    "accentPressed": "#E9571C",
+    "accentSoft": "#FF6B2C1A",
+    "textPrimary": "#F7F4F1",
+    "textSecondary": "#B7B0AA",
+    "textMuted": "#8B8580",
+    "divider": "#343438",
+    "success": "#22C55E",
+    "error": "#EF4444",
+    "warning": "#F59E0B"
+  },
+  "typography": {
+    "display": {
+      "family": "Manrope",
+      "weights": [600, 700, 800],
+      "use": ["brand", "hero title", "section heading"]
+    },
+    "ui": {
+      "family": "Inter",
+      "weights": [400, 500, 600, 700],
+      "use": ["body", "navigation", "button", "price", "form"]
+    },
+    "scale": {
+      "caption": 10,
+      "label": 11,
+      "bodySmall": 12,
+      "body": 14,
+      "bodyLarge": 16,
+      "titleSmall": 18,
+      "title": 22,
+      "titleLarge": 28,
+      "display": 44
+    }
+  },
+  "shape": {
+    "heroCorner": 30,
+    "cardCorner": 20,
+    "cardSmallCorner": 14,
+    "buttonCorner": 13,
+    "inputCorner": 14,
+    "pillCorner": 999
+  },
+  "spacing": [4, 8, 12, 16, 20, 24, 32, 48, 64],
+  "layout": {
+    "contentMaxWidthPx": 1360,
+    "desktopHorizontalPaddingPx": 32,
+    "mobileHorizontalPaddingPx": 14,
+    "sectionSpacingPx": 56,
+    "gridGapPx": 18,
+    "minimumInteractiveHeightPx": 44,
+    "mobileNavigationHeightPx": 67
+  },
+  "imagery": {
+    "hero": "wide premium food photograph, preferably 16:9",
+    "productCard": "4:3 real catalog photo",
+    "category": "square crop or clear category symbol",
+    "treatment": "warm side light, dark neutral background, natural ingredient color",
+    "avoid": ["text baked into image", "watermarks", "placeholder food not in catalog", "collage screenshot as product photography"]
+  },
+  "motion": {
+    "hoverMs": 180,
+    "screenTransitionMs": 220,
+    "cartFeedback": "subtle scale and immediate badge update",
+    "reducedMotion": "respect prefers-reduced-motion"
+  },
+  "components": {
+    "primaryButton": "Orange fill, dark high-contrast label, 13px radius",
+    "secondaryButton": "Raised graphite surface, 1px divider",
+    "productCard": "Photo, product name, concise description, portion, verified price, independent favorite and cart actions",
+    "categoryCard": "Graphite tile with category symbol and label",
+    "navigation": "Desktop top navigation; compact fixed bottom navigation on mobile",
+    "formField": "Graphite fill, 1px divider border, 14px radius, visible label",
+    "orderStatus": "Text label and step indicator; status must match server value"
+  }
+}
