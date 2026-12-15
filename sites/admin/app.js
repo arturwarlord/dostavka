@@ -203,5 +203,7 @@ async function start(){
   if(!ok){loginPage();return;}
   await loadAll();render();
   supabase.channel("admin-order-updates").on("postgres_changes",{event:"*",schema:"public",table:"orders"},async()=>{await loadAll();if(state.page==="overview"||state.page==="orders")render();}).subscribe();
+  // Polling guarantees that new orders appear even before project Realtime settings are enabled.
+  window.setInterval(async()=>{if(state.user){await loadAll();if(state.page==="overview"||state.page==="orders")render();}},20000);
 }
 start();
