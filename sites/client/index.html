@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d0d0f">
+  <meta name="description" content="Sushi_Time — любимые блюда с доставкой.">
+  <title>Sushi_Time — доставка</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" data-page="home" aria-label="Sushi_Time — главная">
+      <span class="brand-mark">寿</span><span>Sushi_<b>Time</b></span>
+    </a>
+    <nav class="desktop-nav" aria-label="Основная навигация">
+      <button data-page="home" class="nav-link active">Главная</button>
+      <button data-page="menu" class="nav-link">Меню</button>
+      <button data-page="favorites" class="nav-link">Избранное</button>
+      <button data-page="orders" class="nav-link">Мои заказы</button>
+    </nav>
+    <div class="top-actions">
+      <button class="icon-button" id="search-focus" title="Поиск" aria-label="Поиск">⌕</button>
+      <button class="icon-button account-button" data-page="profile" title="Профиль" aria-label="Профиль">♙</button>
+      <button class="cart-button" data-page="cart"><span>Корзина</span><b id="cart-count">0</b></button>
+    </div>
+  </header>
+
+  <main id="view" class="page-shell" aria-live="polite">
+    <section class="loading-state"><div class="spinner"></div><p>Загружаем меню Sushi_Time…</p></section>
+  </main>
+
+  <nav class="mobile-nav" aria-label="Навигация">
+    <button data-page="home" class="active"><span>⌂</span>Главная</button>
+    <button data-page="menu"><span>▦</span>Меню</button>
+    <button data-page="favorites"><span>♡</span>Избранное</button>
+    <button data-page="orders"><span>▤</span>Заказы</button>
+    <button data-page="profile"><span>♙</span>Профиль</button>
+  </nav>
+
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status"></div>
+  <footer class="site-footer"><span>© Sushi_Time</span><span>Свежие блюда. Хорошее настроение.</span></footer>
+</body>
+</html>
