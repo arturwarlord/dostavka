@@ -31,3 +31,10 @@
 - `sites/client/assets/promo/sets-evening.webp`
 
 Это локальные визуальные ресурсы прототипа, не подтверждённые фотографии фактической продукции. Пустое поле изображения больше не должно приводить к произвольному пользовательскому эмодзи в карточке.
+
+## Steam / atmosphere overlay
+
+- `sites/client/assets/promo/steam-wisps.svg` — isolated SVG ribbons for subtle steam around the hero dish.
+- Smoke is not rendered as a large blurred layer over the whole hero.
+- Any SVG filter is scoped to the steam paths only; the product photograph must remain unfiltered and sharp.
+- When a high-resolution food photo already contains natural steam, use that photo's steam as the primary atmosphere and reduce the overlay.
