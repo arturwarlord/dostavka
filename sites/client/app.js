@@ -216,10 +216,31 @@ function bindPromoGestures() {
   });
 }
 function homePage() {
-  const cats = state.categories.slice(0, 8);
-  const preferredIds = ["set","philadelphia","pepperoni","wok"];
-  const preferredProducts = preferredIds.map(id => state.products.find(p => p.id === id)).filter(Boolean);
-  const popularProducts = preferredProducts.length ? preferredProducts : state.products.slice(0, 4);
+  // Build the home catalogue from the live Supabase categories and products.
+  // Empty categories are omitted so every category tile has a real destination.
+  const homeCategories = state.categories
+    .map(category => ({
+      ...category,
+      products: state.products.filter(product => product.category_id === category.id)
+    }))
+    .filter(category => category.products.length > 0);
+
+  const categoryCards = homeCategories.map(category => {
+    const image = CATEGORY_LOCAL_IMAGES[category.id] || "";
+    return '<button class="category-card" data-action="home-category-scroll" data-category-id="' + esc(category.id) + '" aria-label="Перейти к категории ' + esc(category.name) + '"><span class="category-card-copy"><b>' + esc(category.name) + '</b><small>Смотреть блюда <span>→</span></small></span>' + (image ? '<span class="category-card-photo"><img loading="lazy" src="' + esc(image) + '" alt=""></span>' : '') + '</button>';
+  }).join("");
+
+  const categorySections = homeCategories.map(category => {
+    const targetId = "home-category-" + category.id;
+    return '<section class="section home-category-section" id="' + esc(targetId) + '" aria-labelledby="' + esc(targetId) + '-title">' +
+      '<div class="section-head">' +
+        '<div><span class="section-kicker">КАТЕГОРИЯ МЕНЮ</span><h2 id="' + esc(targetId) + '-title">' + esc(category.name) + '</h2><p>Блюда из категории «' + esc(category.name) + '»</p></div>' +
+        '<button class="text-link section-link" data-action="category" data-category="' + esc(category.name) + '">Все блюда <span>↗</span></button>' +
+      '</div>' +
+      productGrid(category.products) +
+    '</section>';
+  }).join("");
+
   return `
     <section class="home-experience">
       ${promoSliderMarkup()}
@@ -249,21 +270,10 @@ function homePage() {
         <div><span class="section-kicker">НАШЕ МЕНЮ</span><h2>Что сегодня выбираем?</h2><p>Найдите любимое или откройте для себя новое</p></div>
         <button class="text-link section-link" data-page="menu">Все категории <span>↗</span></button>
       </div>
-      <div class="category-grid">
-        ${cats.map(c => {
-          const image = CATEGORY_LOCAL_IMAGES[c.id] || "";
-          return '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-card-copy"><b>' + esc(c.name) + '</b><small>Смотреть блюда <span>→</span></small></span>' + (image ? '<span class="category-card-photo"><img loading="lazy" src="' + esc(image) + '" alt=""></span>' : '') + '</button>';
-        }).join("")}
-      </div>
+      <div class="category-grid">${categoryCards}</div>
     </section>
-    <section class="section popular-section">
-      <div class="section-head">
-        <div><span class="section-kicker">ВЫБОР ГОСТЕЙ</span><h2>Популярное</h2><p>Блюда, с которых приятно начать</p></div>
-        <button class="text-link section-link" data-page="menu">Перейти в меню <span>↗</span></button>
-      </div>
-      ${productGrid(popularProducts)}
-    </section>
-    ${state.promotions.length ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.map(p => '<div class="category-card"><span class="category-emoji">✦</span><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
+    <div class="home-category-sections">${categorySections}</div>
+    ${state.promotions.length ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.map(p => '<div class="category-card"><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
   `;
 }
 function menuPage() {
@@ -491,7 +501,14 @@ async function init() {
     else if (action === "promo-prev") { setPromoSlide(state.promoIndex - 1, true); return; }
     else if (action === "promo-dot") { setPromoSlide(Number(button.dataset.index) || 0, true); return; }
     else if (action === "promo-go") {
-      state.category = button.dataset.category || "Все";
+      const categoryName = button.dataset.category || "Все";
+      const targetCategory = state.categories.find(c => c.name.trim().toLocaleLowerCase("ru") === categoryName.trim().toLocaleLowerCase("ru"));
+      const targetSection = targetCategory ? document.getElementById("home-category-" + targetCategory.id) : null;
+      if (state.page === "home" && targetSection) {
+        targetSection.scrollIntoView({ behavior:"smooth", block:"start" });
+        return;
+      }
+      state.category = targetCategory ? targetCategory.name : "Все";
       state.page = "menu"; state.search = ""; render(); window.scrollTo({top:0,behavior:"smooth"}); return;
     }
     if (action === "add" || action === "plus") changeQty(id,1);
@@ -499,6 +516,10 @@ async function init() {
     else if (action === "remove") { delete state.cart[id]; setCart(); render(); }
     else if (action === "favorite") { event.stopPropagation(); await toggleFavorite(id); }
     else if (action === "details") details(id);
+    else if (action === "home-category-scroll") {
+      const targetSection = document.getElementById("home-category-" + button.dataset.categoryId);
+      if (targetSection) targetSection.scrollIntoView({ behavior:"smooth", block:"start" });
+    }
     else if (action === "category") { state.category=button.dataset.category;state.page="menu";state.search="";render(); }
     else if (action === "clear-cart") { if(confirm("Очистить корзину?")){state.cart={};setCart();render();} }
     else if (action === "send-otp") await sendOtp();

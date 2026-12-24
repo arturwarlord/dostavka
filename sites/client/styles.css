@@ -1634,3 +1634,26 @@ button,input,textarea,select{font-family:inherit}
   .category-card-copy small{font-size:8px!important}
   .category-card-photo{width:58%!important}
 }
+
+
+/* Home catalogue grouped by live menu categories */
+.home-category-sections{display:grid;gap:12px}
+.home-category-section{
+  scroll-margin-top:108px;
+  margin-top:58px;
+}
+.home-category-section .section-head{margin-bottom:20px}
+.home-category-section .section-kicker{color:#ff8748}
+.home-category-section .product-grid{margin-top:0}
+.home-category-section .section-link{white-space:nowrap}
+.category-card{cursor:pointer}
+.category-card:focus-visible,
+.home-category-section .section-link:focus-visible{
+  outline:2px solid #ff8a45;
+  outline-offset:3px;
+}
+@media(max-width:760px){
+  .home-category-section{scroll-margin-top:82px;margin-top:42px}
+  .home-category-section .section-head{align-items:flex-end}
+  .home-category-section .section-head h2{font-size:21px}
+}
