@@ -135,7 +135,7 @@ function visibleProducts() {
 const PROMO_SLIDES = [
   { eyebrow:"ХИТЫ ВЕЧЕРА", title:"Сеты для|хорошего вечера", subtitle:"Любимые сочетания в одном заказе", cta:"Смотреть сеты", category:"Сеты", image:"sets-evening.webp", imageUrl:"https://images.pexels.com/photos/37417634/pexels-photo-37417634.jpeg?auto=compress&cs=tinysrgb&w=1920", imagePosition:"center" },
   { eyebrow:"ИЗ ПЕЧИ", title:"Запечённые|роллы", subtitle:"Румяные и насыщенные по вкусу", cta:"Смотреть роллы", category:"Роллы", image:"hero-baked-rolls.webp", imagePosition:"center" },
-  { eyebrow:"ДЛЯ КОМПАНИИ", title:"Пицца, которой|хочется делиться", subtitle:"Добавь любимое к заказу", cta:"Выбрать пиццу", category:"Пицца", image:"pizza.webp", imageUrl:"https://images.pexels.com/photos/37417637/pexels-photo-37417637.jpeg?auto=compress&cs=tinysrgb&w=1920", imagePosition:"center" },
+  { eyebrow:"ГОРЯЧЕЕ ИЗ ПЕЧИ", title:"Ароматная|пицца", subtitle:"С хрустящей корочкой и сочной начинкой", cta:"Смотреть пиццу", category:"Пицца", image:"pizza.webp", imageUrl:"https://images.pexels.com/photos/29605927/pexels-photo-29605927/free-photo-of-delicious-pepperoni-pizza-slice-being-served.jpeg?auto=compress&dpr=1&h=750&w=1260", imagePosition:"center" },
   { eyebrow:"ГОРЯЧЕЕ МЕНЮ", title:"Вок для вкусного|перерыва", subtitle:"Горячее блюдо с ярким вкусом", cta:"Смотреть вок", category:"Вок", image:"wok.webp", imageUrl:"https://images.pexels.com/photos/17308535/pexels-photo-17308535.jpeg?auto=compress&cs=tinysrgb&w=1920", imagePosition:"center" }
 ];
 
