@@ -1486,3 +1486,44 @@ button,input,textarea,select{font-family:inherit}
   .benefit-icon{width:28px;height:28px;min-width:28px;border-radius:9px}
   .benefit-icon svg{width:16px;height:16px}
 }
+
+
+/* Remove the legacy active-tab pseudo underline itself (it was added by an older rule) */
+.desktop-nav .nav-link.active::after,
+.desktop-nav .nav-link.active:after{
+  content:none!important;
+  display:none!important;
+  width:0!important;
+  height:0!important;
+  background:none!important;
+}
+.desktop-nav .nav-link.active{
+  box-shadow:none!important;
+  text-decoration:none!important;
+  border-bottom:0!important;
+}
+.desktop-nav .nav-link,
+.desktop-nav .nav-link:hover,
+.desktop-nav .nav-link:focus-visible{
+  text-decoration:none!important;
+  border-bottom:0!important;
+}
+.account-button{
+  display:grid;
+  place-items:center;
+}
+.account-button .account-icon{
+  width:21px;
+  height:21px;
+  display:block;
+  stroke:currentColor;
+}
+.mobile-nav .mobile-profile-icon{
+  display:grid;
+  place-items:center;
+}
+.mobile-nav .mobile-profile-icon svg{
+  width:21px;
+  height:21px;
+  display:block;
+}
