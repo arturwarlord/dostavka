@@ -1637,7 +1637,20 @@ button,input,textarea,select{font-family:inherit}
 
 
 /* Home catalogue grouped by live menu categories */
-.home-category-sections{display:grid;gap:12px}
+.home-category-sections{
+  display:grid;
+  gap:12px;
+  width:min(1600px,calc(100% - 88px));
+  margin-left:auto;
+  margin-right:auto;
+  box-sizing:border-box;
+}
+.home-category-sections>.home-category-section{
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+
 .home-category-section{
   scroll-margin-top:108px;
   margin-top:58px;
@@ -1652,7 +1665,11 @@ button,input,textarea,select{font-family:inherit}
   outline:2px solid #ff8a45;
   outline-offset:3px;
 }
+@media(max-width:980px){
+  .home-category-sections{width:calc(100% - 40px)}
+}
 @media(max-width:760px){
+  .home-category-sections{width:calc(100% - 28px)}
   .home-category-section{scroll-margin-top:82px;margin-top:42px}
   .home-category-section .section-head{align-items:flex-end}
   .home-category-section .section-head h2{font-size:21px}

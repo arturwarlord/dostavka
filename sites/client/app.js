@@ -230,6 +230,14 @@ function homePage() {
     return '<button class="category-card" data-action="home-category-scroll" data-category-id="' + esc(category.id) + '" aria-label="Перейти к категории ' + esc(category.name) + '"><span class="category-card-copy"><b>' + esc(category.name) + '</b><small>Смотреть блюда <span>→</span></small></span>' + (image ? '<span class="category-card-photo"><img loading="lazy" src="' + esc(image) + '" alt=""></span>' : '') + '</button>';
   }).join("");
 
+  const preferredIds = ["set","philadelphia","pepperoni","wok"];
+  const preferredProducts = preferredIds
+    .map(id => state.products.find(product => product.id === id))
+    .filter(Boolean);
+  const popularProducts = preferredProducts.length
+    ? preferredProducts
+    : state.products.slice(0, 4);
+
   const categorySections = homeCategories.map(category => {
     const targetId = "home-category-" + category.id;
     return '<section class="section home-category-section" id="' + esc(targetId) + '" aria-labelledby="' + esc(targetId) + '-title">' +
@@ -271,6 +279,13 @@ function homePage() {
         <button class="text-link section-link" data-page="menu">Все категории <span>↗</span></button>
       </div>
       <div class="category-grid">${categoryCards}</div>
+    </section>
+    <section class="section popular-section">
+      <div class="section-head">
+        <div><span class="section-kicker">ВЫБОР ГОСТЕЙ</span><h2>Популярное</h2><p>Блюда, с которых приятно начать</p></div>
+        <button class="text-link section-link" data-page="menu">Перейти в меню <span>↗</span></button>
+      </div>
+      ${productGrid(popularProducts)}
     </section>
     <div class="home-category-sections">${categorySections}</div>
     ${state.promotions.length ? '<section class="section"><div class="section-head"><div><span class="section-kicker">СПЕЦИАЛЬНО ДЛЯ ВАС</span><h2>Акции и предложения</h2><p>Актуальные предложения ресторана</p></div></div><div class="category-grid">' + state.promotions.map(p => '<div class="category-card"><span class="category-card-copy"><b>' + esc(p.title) + '</b><small>' + esc(p.subtitle) + '</small></span></div>').join("") + '</div></section>' : ""}
