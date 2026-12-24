@@ -44,3 +44,15 @@
 - `sites/client/assets/promo/hero-baked-rolls.webp` — dedicated optimized 960×540 photographic hero for the baked-rolls slide. It contains the natural steam and warm food lighting in the photo itself.
 - The photo is rendered sharp: no CSS blur, image mask, blend mode or global haze overlay. Keep separate sparks subtle and behind/around the image only.
 - Legacy low-resolution slide images remain local fallbacks for the other three carousel categories.
+
+## Carousel photographs
+
+The four carousel slides use one consistent dark food-photography treatment. The baked-roll hero remains a local 960×540 image. The other three slides use Pexels CDN images, resized by the CDN to a maximum width of 1920px:
+
+| Slide | Photographer | Pexels photo |
+|---|---|---|
+| Sushi sets | Husien Bisky | [Photo 37417634](https://www.pexels.com/photo/elegant-sushi-platter-with-salmon-nigiri-37417634/) |
+| Pizza | Husien Bisky | [Photo 37417637](https://www.pexels.com/photo/delicious-pepperoni-pizza-with-melted-cheese-37417637/) |
+| Wok | Vitaliy Haiduk | [Photo 17308535](https://www.pexels.com/photo/meal-in-bowl-17308535/) |
+
+All three photo pages identify the images as free to use under the Pexels license. The CDN URL is stored in the carousel data so the photo is loaded directly by the browser; no image files are bundled for these three slides.
