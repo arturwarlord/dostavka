@@ -1566,3 +1566,37 @@ button,input,textarea,select{font-family:inherit}
   color:#b9825d!important;
   opacity:.82;
 }
+
+
+/* Header utility actions become clean text controls (no pictograms) */
+.utility-text-button{
+  width:auto;
+  min-width:82px;
+  height:42px;
+  padding:0 15px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid #302d2a;
+  border-radius:13px;
+  color:#e8e2dc;
+  background:linear-gradient(145deg,#151515,#0a0a0a);
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.1px;
+  transition:border-color .18s ease,background .18s ease,color .18s ease;
+}
+.utility-text-button:hover{
+  color:#fff;
+  border-color:#68452f;
+  background:#191512;
+  box-shadow:none;
+}
+.utility-text-button:focus-visible{
+  outline:2px solid #a56a3e;
+  outline-offset:2px;
+}
+.utility-text-button.account-button{display:inline-flex}
+@media(max-width:760px){
+  .utility-text-button{display:none!important}
+}
