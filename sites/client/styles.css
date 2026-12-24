@@ -1674,3 +1674,34 @@ button,input,textarea,select{font-family:inherit}
   .home-category-section .section-head{align-items:flex-end}
   .home-category-section .section-head h2{font-size:21px}
 }
+
+
+/* Category shelves must use exactly the same content width as Popular */
+#view:has(.home-experience)>.popular-section,
+#view:has(.home-experience)>.home-category-sections{
+  width:min(1480px,calc(100% - 17vw));
+  margin-left:auto;
+  margin-right:auto;
+  box-sizing:border-box;
+}
+#view:has(.home-experience)>.home-category-sections{
+  display:grid;
+  gap:0;
+}
+#view:has(.home-experience)>.home-category-sections>.home-category-section{
+  width:100%;
+  max-width:none;
+  box-sizing:border-box;
+}
+@media(max-width:1180px){
+  #view:has(.home-experience)>.popular-section,
+  #view:has(.home-experience)>.home-category-sections{
+    width:calc(100% - 70px);
+  }
+}
+@media(max-width:680px){
+  #view:has(.home-experience)>.popular-section,
+  #view:has(.home-experience)>.home-category-sections{
+    width:calc(100% - 28px);
+  }
+}
