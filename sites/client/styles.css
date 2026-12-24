@@ -1449,3 +1449,40 @@ button,input,textarea,select{font-family:inherit}
         rgba(5,5,5,.18) 100%);
   }
 }
+
+
+/* Final header and benefits polish */
+.nav-link.active{
+  color:#fff;
+  border-color:#ff8a45a8;
+  background:linear-gradient(145deg,#ff741e24,#ff741e0c);
+  box-shadow:0 0 0 1px #ff741e12,0 5px 18px #ff741e0c;
+}
+.nav-link.active:hover{
+  border-color:#ff9a61;
+  background:linear-gradient(145deg,#ff741e2e,#ff741e12);
+}
+.benefit-icon{
+  width:38px;
+  height:38px;
+  min-width:38px;
+  display:grid;
+  place-items:center;
+  color:#ff862e;
+  border:1px solid #ff771f3d;
+  border-radius:12px;
+  background:linear-gradient(145deg,#ff74151a,#ff741506);
+  box-shadow:inset 0 1px #ffffff08,0 5px 18px #ff6b0b0c;
+}
+.benefit-icon svg{
+  display:block;
+  width:21px;
+  height:21px;
+  stroke:currentColor;
+  overflow:visible;
+}
+.benefit-item{gap:13px}
+@media(max-width:760px){
+  .benefit-icon{width:28px;height:28px;min-width:28px;border-radius:9px}
+  .benefit-icon svg{width:16px;height:16px}
+}
