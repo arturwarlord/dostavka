@@ -140,3 +140,9 @@ The client site uses a single coherent black-and-ember visual system across all 
 ## Carousel image coverage
 
 All four current carousel categories have a dedicated high-quality photograph. The baked-roll slide uses the local image `sites/client/assets/promo/hero-baked-rolls.webp`; the sets, pizza and wok slides use Pexels CDN photographs linked in `design-reference/web/assets/README.md`. These external photographs are rendered as ordinary image elements in the same full-bleed hero frame. Keep the existing dark shade overlay, right-side crop, headline zone and carousel controls. Avoid adding blur or masks to the food image.
+
+### Header utility controls and updated pizza slide
+
+- Desktop navigation labels remain text-only. Search and profile utility actions use compact text controls (“Поиск”, “Профиль”), without pictograms; the underlying click actions remain connected.
+- Mobile retains the compact header treatment with utility text controls hidden at narrow widths.
+- Slide 03/04 is titled “Ароматная пицца” and uses a wide Pexels cheese-pull photograph by Jonathan Hidalgo (photo 29605927). Keep the same dark fade, sharp food image, warm ember accents, and CTA behavior.
