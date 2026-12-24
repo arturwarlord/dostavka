@@ -56,3 +56,10 @@ The four carousel slides use one consistent dark food-photography treatment. The
 | Wok | Vitaliy Haiduk | [Photo 17308535](https://www.pexels.com/photo/meal-in-bowl-17308535/) |
 
 All three photo pages identify the images as free to use under the Pexels license. The CDN URL is stored in the carousel data so the photo is loaded directly by the browser; no image files are bundled for these three slides.
+
+## Final pizza hero replacement
+
+The pizza carousel slide (slide 03/04) now uses a wide CDN rendition of the Pexels photograph by Jonathan Hidalgo:
+- [Pexels photo 29605927 — Delicious Pepperoni Pizza Slice Being Served](https://www.pexels.com/photo/delicious-pepperoni-pizza-slice-being-served-29605927/)
+- CDN rendition: `https://images.pexels.com/photos/29605927/pexels-photo-29605927/free-photo-of-delicious-pepperoni-pizza-slice-being-served.jpeg?auto=compress&dpr=1&h=750&w=1260`
+- The Pexels page marks this image as free to use. The slide crop keeps the cheese-pull and pizza serving in frame.
