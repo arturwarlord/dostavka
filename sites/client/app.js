@@ -158,8 +158,6 @@ function promoSliderMarkup() {
             <img class="promo-slide-image" src="${esc(slide.imageUrl || "./assets/promo/" + slide.image)}" alt="" ${i === active ? 'fetchpriority="high"' : 'loading="lazy"'} style="object-position:${esc(slide.imagePosition)}">
             <span class="promo-slide-shade"></span>
             <span class="promo-embers" aria-hidden="true"></span>
-            <span class="promo-slide-stamp" aria-hidden="true"><b>寿</b><span><strong>SUSHI_TIME</strong><small>MENU COLLECTION</small></span></span>
-            <span class="promo-side-label" aria-hidden="true">TASTE THE MOMENT <i>✦</i></span>
             <span class="promo-slide-copy">
               <span class="promo-slide-eyebrow"><i></i>${esc(slide.eyebrow)}</span>
               <span class="promo-slide-title"><span>${esc(titleParts[0])}</span><em>${esc(titleParts[1] || "")}</em></span>
@@ -226,9 +224,24 @@ function homePage() {
     <section class="home-experience">
       ${promoSliderMarkup()}
       <div class="benefit-row">
-        <div class="benefit-item"><span class="benefit-icon">♧</span><span><b>Быстрая доставка</b><small>от 30 минут</small></span></div>
-        <div class="benefit-item"><span class="benefit-icon">♙</span><span><b>Выгодные акции</b><small>и сеты</small></span></div>
-        <div class="benefit-item"><span class="benefit-icon">▣</span><span><b>Удобная оплата</b><small>онлайн и при получении</small></span></div>
+        <div class="benefit-item">
+          <span class="benefit-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="7.5" cy="18" r="2" fill="#111112" stroke="currentColor" stroke-width="1.7"/><circle cx="17.5" cy="18" r="2" fill="#111112" stroke="currentColor" stroke-width="1.7"/><path d="M17 10v3h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <span><b>Быстрая доставка</b><small>от 30 минут</small></span>
+        </div>
+        <div class="benefit-item">
+          <span class="benefit-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 10h18v11H3zM2 6h20v4H2zM12 6v15M12 6H8.7C6.5 6 6 3.2 7.7 2.4 9.5 1.6 12 6 12 6Zm0 0h3.3c2.2 0 2.7-2.8 1-3.6C14.5 1.6 12 6 12 6Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span><b>Выгодные акции</b><small>и сеты</small></span>
+        </div>
+        <div class="benefit-item">
+          <span class="benefit-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2.5" y="5" width="19" height="14" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M3 9h18M6 15h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <span><b>Удобная оплата</b><small>онлайн и при получении</small></span>
+        </div>
       </div>
     </section>
     <section class="section category-section">
