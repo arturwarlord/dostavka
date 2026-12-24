@@ -136,3 +136,7 @@ The client site uses a single coherent black-and-ember visual system across all 
 - Menu, product details, favourites, cart, checkout, orders, account and dialogs must inherit the same black/charcoal/orange theme.
 - Keep existing data, prices, authentication, cart, order and Supabase logic unchanged while styling.
 - Respect reduced-motion preferences.
+
+## Carousel image coverage
+
+All four current carousel categories have a dedicated high-quality photograph. The baked-roll slide uses the local image `sites/client/assets/promo/hero-baked-rolls.webp`; the sets, pizza and wok slides use Pexels CDN photographs linked in `design-reference/web/assets/README.md`. These external photographs are rendered as ordinary image elements in the same full-bleed hero frame. Keep the existing dark shade overlay, right-side crop, headline zone and carousel controls. Avoid adding blur or masks to the food image.
