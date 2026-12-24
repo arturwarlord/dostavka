@@ -74,3 +74,5 @@
 | Sushi sets | [Pexels 37417634](https://www.pexels.com/photo/elegant-sushi-platter-with-salmon-nigiri-37417634/) | Dark slate sushi platter |
 | Pizza | [Pexels 37417637](https://www.pexels.com/photo/delicious-pepperoni-pizza-with-melted-cheese-37417637/) | Pepperoni pizza on a dark background |
 | Wok | [Pexels 17308535](https://www.pexels.com/photo/meal-in-bowl-17308535/) | Sesame chicken and noodles in a black bowl |
+
+| Pizza banner (updated) | [Pexels 29605927](https://www.pexels.com/photo/delicious-pepperoni-pizza-slice-being-served-29605927/) | Wide cheese-pull hero image for slide 03/04 |
