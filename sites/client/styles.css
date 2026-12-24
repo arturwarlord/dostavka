@@ -1600,3 +1600,37 @@ button,input,textarea,select{font-family:inherit}
 @media(max-width:760px){
   .utility-text-button{display:none!important}
 }
+
+
+/* Compact image-led category cards: text on left, photography on right, no emoji */
+.category-card{
+  gap:0!important;
+  padding:15px 16px!important;
+  justify-content:flex-start!important;
+}
+.category-card-copy{
+  width:58%;
+  max-width:58%;
+  margin:0;
+  text-align:left;
+}
+.category-card-photo{width:62%!important}
+.category-card:before{
+  background:linear-gradient(90deg,#111 0%,#111f 38%,#111b 58%,#1114 78%,transparent 100%);
+}
+.category-card-copy b{font-size:12px!important}
+.category-card-copy small{font-size:9px!important;margin-top:6px!important}
+.header-icon{
+  display:block;
+  width:20px;
+  height:20px;
+  stroke:currentColor;
+}
+.icon-button.account-button{display:grid;place-items:center}
+@media(max-width:680px){
+  .category-card{padding:9px 10px!important}
+  .category-card-copy{width:62%;max-width:62%}
+  .category-card-copy b{font-size:10px!important}
+  .category-card-copy small{font-size:8px!important}
+  .category-card-photo{width:58%!important}
+}

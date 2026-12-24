@@ -251,9 +251,8 @@ function homePage() {
       </div>
       <div class="category-grid">
         ${cats.map(c => {
-          const icon = ({rolls:"🍣",sushi:"🍙",pizza:"🍕",wok:"🍜",sets:"🍱",drinks:"🥤"}[c.id] || "🥢");
           const image = CATEGORY_LOCAL_IMAGES[c.id] || "";
-          return '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-emoji">' + esc(icon) + '</span><span class="category-card-copy"><b>' + esc(c.name) + '</b><small>Смотреть блюда <span>→</span></small></span>' + (image ? '<span class="category-card-photo"><img loading="lazy" src="' + esc(image) + '" alt=""></span>' : '') + '</button>';
+          return '<button class="category-card" data-action="category" data-category="' + esc(c.name) + '"><span class="category-card-copy"><b>' + esc(c.name) + '</b><small>Смотреть блюда <span>→</span></small></span>' + (image ? '<span class="category-card-photo"><img loading="lazy" src="' + esc(image) + '" alt=""></span>' : '') + '</button>';
         }).join("")}
       </div>
     </section>
