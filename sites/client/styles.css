@@ -1527,3 +1527,42 @@ button,input,textarea,select{font-family:inherit}
   height:21px;
   display:block;
 }
+
+
+/* Search field — one quiet outline, no nested orange focus glow */
+.menu-search-wrap{
+  background:#101011!important;
+  border:1px solid #2a2928!important;
+  border-radius:14px!important;
+  box-shadow:none!important;
+  color:#b9825d!important;
+  transition:border-color .18s ease,background .18s ease!important;
+}
+.menu-search-wrap:hover{
+  border-color:#393532!important;
+  box-shadow:none!important;
+}
+.menu-search-wrap:focus-within{
+  background:#111112!important;
+  border-color:#514237!important;
+  box-shadow:none!important;
+  outline:none!important;
+}
+.menu-search-wrap .field,
+.menu-search-wrap .field:hover,
+.menu-search-wrap .field:focus,
+.menu-search-wrap .field:focus-visible{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  outline:none!important;
+  color:#f5f2ee!important;
+}
+.menu-search-wrap .field::placeholder{
+  color:#77716c!important;
+  opacity:1;
+}
+.menu-search-wrap>span{
+  color:#b9825d!important;
+  opacity:.82;
+}
