@@ -67,3 +67,10 @@
 | Asset | Path | Purpose |
 |---|---|---|
 | Baked-rolls cinematic hero | `sites/client/assets/promo/hero-baked-rolls.webp` | High-contrast full-width slide 02 background photograph with natural steam and dark text space on the left |
+
+## Carousel category photography
+| Slide | Source | Use |
+|---|---|---|
+| Sushi sets | [Pexels 37417634](https://www.pexels.com/photo/elegant-sushi-platter-with-salmon-nigiri-37417634/) | Dark slate sushi platter |
+| Pizza | [Pexels 37417637](https://www.pexels.com/photo/delicious-pepperoni-pizza-with-melted-cheese-37417637/) | Pepperoni pizza on a dark background |
+| Wok | [Pexels 17308535](https://www.pexels.com/photo/meal-in-bowl-17308535/) | Sesame chicken and noodles in a black bowl |
