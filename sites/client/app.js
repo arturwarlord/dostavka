@@ -133,10 +133,10 @@ function visibleProducts() {
   return list;
 }
 const PROMO_SLIDES = [
-  { eyebrow:"ХИТЫ ВЕЧЕРА", title:"Сеты для|хорошего вечера", subtitle:"Любимые сочетания в одном заказе", cta:"Смотреть сеты", category:"Сеты", image:"sets-evening.webp", imagePosition:"center" },
+  { eyebrow:"ХИТЫ ВЕЧЕРА", title:"Сеты для|хорошего вечера", subtitle:"Любимые сочетания в одном заказе", cta:"Смотреть сеты", category:"Сеты", image:"sets-evening.webp", imageUrl:"https://images.pexels.com/photos/37417634/pexels-photo-37417634.jpeg?auto=compress&cs=tinysrgb&w=1920", imagePosition:"center" },
   { eyebrow:"ИЗ ПЕЧИ", title:"Запечённые|роллы", subtitle:"Румяные и насыщенные по вкусу", cta:"Смотреть роллы", category:"Роллы", image:"hero-baked-rolls.webp", imagePosition:"center" },
-  { eyebrow:"ДЛЯ КОМПАНИИ", title:"Пицца, которой|хочется делиться", subtitle:"Добавь любимое к заказу", cta:"Выбрать пиццу", category:"Пицца", image:"pizza.webp", imagePosition:"center" },
-  { eyebrow:"ГОРЯЧЕЕ МЕНЮ", title:"Вок для вкусного|перерыва", subtitle:"Горячее блюдо с ярким вкусом", cta:"Смотреть вок", category:"Вок", image:"wok.webp", imagePosition:"center" }
+  { eyebrow:"ДЛЯ КОМПАНИИ", title:"Пицца, которой|хочется делиться", subtitle:"Добавь любимое к заказу", cta:"Выбрать пиццу", category:"Пицца", image:"pizza.webp", imageUrl:"https://images.pexels.com/photos/37417637/pexels-photo-37417637.jpeg?auto=compress&cs=tinysrgb&w=1920", imagePosition:"center" },
+  { eyebrow:"ГОРЯЧЕЕ МЕНЮ", title:"Вок для вкусного|перерыва", subtitle:"Горячее блюдо с ярким вкусом", cta:"Смотреть вок", category:"Вок", image:"wok.webp", imageUrl:"https://images.pexels.com/photos/17308535/pexels-photo-17308535.jpeg?auto=compress&cs=tinysrgb&w=1920", imagePosition:"center" }
 ];
 
 function promoCategoryName(slide) {
@@ -155,7 +155,7 @@ function promoSliderMarkup() {
           <button class="promo-slide ${i === active ? "is-active" : ""}" type="button"
             data-action="promo-go" data-category="${esc(promoCategoryName(slide))}"
             aria-label="${esc(fullTitle)} — ${esc(slide.cta)}" aria-hidden="${i !== active}">
-            <img class="promo-slide-image" src="./assets/promo/${esc(slide.image)}" alt="" ${i === active ? 'fetchpriority="high"' : 'loading="lazy"'} style="object-position:${esc(slide.imagePosition)}">
+            <img class="promo-slide-image" src="${esc(slide.imageUrl || "./assets/promo/" + slide.image)}" alt="" ${i === active ? 'fetchpriority="high"' : 'loading="lazy"'} style="object-position:${esc(slide.imagePosition)}">
             <span class="promo-slide-shade"></span>
             <span class="promo-embers" aria-hidden="true"></span>
             <span class="promo-slide-stamp" aria-hidden="true"><b>寿</b><span><strong>SUSHI_TIME</strong><small>MENU COLLECTION</small></span></span>
